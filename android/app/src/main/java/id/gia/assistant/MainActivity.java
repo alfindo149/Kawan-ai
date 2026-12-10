@@ -52,7 +52,11 @@ public class MainActivity extends Activity {
         );
         buttonParams.setMargins(dp(12), dp(12), dp(16), dp(18));
         root.addView(localAi, buttonParams);
-        localAi.setOnClickListener(v -> {\n            Intent intent = new Intent(this, LocalAiActivity.class);\n            intent.putExtra("research_context", getSharedPreferences("gia_autonomy_local", MODE_PRIVATE).getString("research_reports_v1", "[]"));\n            startActivity(intent);\n        });
+        localAi.setOnClickListener(v -> {
+            Intent intent = new Intent(this, LocalAiActivity.class);
+            intent.putExtra("research_context", getSharedPreferences("gia_autonomy_local", MODE_PRIVATE).getString("research_reports_v1", "[]"));
+            startActivity(intent);
+        });
         setContentView(root);
         GiaResearchScheduler.ensureScheduled(this);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
