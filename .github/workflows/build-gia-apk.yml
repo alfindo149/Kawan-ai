@@ -2,6 +2,10 @@ name: Build GIA Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-gia-apk.yml'
   push:
     branches:
       - main
@@ -45,6 +49,8 @@ jobs:
           test -f android/app/src/main/assets/index.html
           test -f android/app/src/main/java/id/gia/assistant/MainActivity.java
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaResearchWorker.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaResearchScheduler.java
       - name: Build debug APK
         working-directory: android
         run: sh ./gradlew --no-daemon assembleDebug
