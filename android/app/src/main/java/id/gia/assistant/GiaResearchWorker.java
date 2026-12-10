@@ -70,6 +70,7 @@ public final class GiaResearchWorker extends Worker {
                 .putString("research_last_run", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()))
                 .putString("research_last_status", found.isEmpty() ? "Tidak ada artikel baru yang berhasil diambil." : found.size() + " artikel baru tersimpan.")
                 .apply();
+            GiaLocalAnalysisScheduler.runWhenSafe(getApplicationContext());
             if (!found.isEmpty()) notifyUser(found.size());
             return Result.success();
         } catch (Exception e) {
