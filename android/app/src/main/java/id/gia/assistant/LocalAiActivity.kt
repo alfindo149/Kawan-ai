@@ -1,8 +1,10 @@
 package id.gia.assistant
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
+import android.os.StatFs
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -123,6 +125,16 @@ class LocalAiActivity : Activity() {
 
     private fun downloadModel() {
         if (busy) return
+        AlertDialog.Builder(this)
+            .setTitle("Unduh model AI GIA")
+            .setMessage("Ukuran model sekitar 986 MB. Disarankan memakai Wi-Fi dan memastikan ruang kosong minimal 1,2 GB. Model hanya diunduh setelah kamu menyetujui. Lanjutkan?")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Lanjutkan") { _, _ -> startModelDownload() }
+            .show()
+    }
+
+    private fun startModelDownload() {
+        if (busy) return
         busy = true
         setControlsEnabled(false)
         statusView?.text = "Menghubungkan ke Hugging Face dan mengunduh model..."
@@ -131,6 +143,10 @@ class LocalAiActivity : Activity() {
             try {
                 withContext(Dispatchers.IO) {
                     modelFile.parentFile?.mkdirs()
+                    val freeBytes = StatFs(filesDir.absolutePath).availableBytes
+                    if (freeBytes < 1_200_000_000L) {
+                        error("Ruang kosong kurang dari 1,2 GB. Hapus file yang tidak diperlukan lalu coba lagi.")
+                    }
                     val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 20_000
                         readTimeout = 120_000
