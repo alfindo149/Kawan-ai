@@ -49,7 +49,7 @@ class LocalAiActivity : Activity() {
     private var chatView: TextView? = null
     private var inputView: EditText? = null
     private val history = StringBuilder()
-    private var busy = false
+    private var busy = false\n    private var researchContext = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -220,7 +220,7 @@ class LocalAiActivity : Activity() {
                 loadedModel = withContext(Dispatchers.Default) {
                     Llama.loadModel(
                         modelFile.absolutePath,
-                        LlamaConfig(contextSize = 1024, threads = 3, gpuLayers = 0)
+                        LlamaConfig(contextSize = 1024, threads = 4, gpuLayers = 0)
                     )
                 }
                 statusView?.text = "AI lokal aktif. Tidak perlu internet untuk percakapan."
@@ -261,7 +261,7 @@ class LocalAiActivity : Activity() {
                     )
                 }
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
-                if (history.length > 4500) history.delete(0, history.length - 3500)
+                if (history.length > 5000) history.delete(0, history.length - 4000)
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
             } catch (error: Exception) {
