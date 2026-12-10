@@ -1,32 +1,35 @@
-# GIA Android 1.0.3 — Panduan Uji
+# GIA Android 1.1.0 — Panduan Uji
 
-## Yang sudah tersedia
-- Dashboard dimuat dari aset lokal APK (`file:///android_asset/index.html`).
-- Daftar tugas harian tersimpan di SharedPreferences Android.
-- Buku kas dan catatan riset tersimpan lokal di WebView local storage.
-- Dashboard dapat dibuka tanpa koneksi internet.
-- Tidak ada pemanggilan Gemini atau Supabase dari dashboard lokal ini.
+## Fitur fondasi
+- Dashboard lokal dan daftar tugas harian tetap dapat dibuka tanpa internet.
+- Daftar tugas tersimpan di SharedPreferences Android.
+- Buku kas dan catatan riset tersimpan di penyimpanan lokal.
+- Tombol **AI LOKAL** membuka layar percakapan di perangkat.
+- Tidak ada pemanggilan Gemini atau Supabase pada aplikasi Android lokal ini.
 
-## Yang belum tersedia
-- Model bahasa / mesin inferensi AI lokal.
-- Chatbot offline yang dapat bernalar.
-- Pengambilan data web / harga pasar otomatis.
-- Penjadwalan riset otomatis ketika aplikasi ditutup.
-- Integrasi transaksi atau dompet kripto.
+## Menyiapkan AI lokal
+1. Pasang APK debug GIA.
+2. Buka dashboard lalu tekan **AI LOKAL**.
+3. Sambungkan ke Wi-Fi. Tekan tombol unduh model; ukuran sekitar 986 MB.
+4. Tunggu sampai unduhan selesai dan pemeriksaan SHA-256 dinyatakan berhasil.
+5. Tekan **Muat model ke memori HP**. Tutup aplikasi lain dan tunggu.
+6. Setelah status AI lokal aktif, kirim pertanyaan sederhana dalam bahasa Indonesia.
+7. Aktifkan mode pesawat dan coba bertanya lagi. Jika jawaban tetap muncul, inferensi lokal berjalan.
 
-## Cara menguji di Android
-1. Unduh APK debug dari artefak GitHub Actions terbaru.
-2. Jika Android menolak memasang sebagai pembaruan karena sertifikat penandatanganan berbeda, cadangkan catatan yang diperlukan lalu hapus versi lama dan pasang APK baru. Penghapusan aplikasi dapat menghapus data lokal.
-3. Izinkan pemasangan dari sumber yang digunakan untuk membuka APK.
-4. Buka GIA, aktifkan mode pesawat, lalu pastikan dashboard tetap terbuka.
-5. Centang satu tugas, tutup dan buka kembali aplikasi, lalu pastikan status tugas tetap tersimpan.
-6. Tambahkan satu pemasukan/pengeluaran dan satu catatan riset. Tutup dan buka kembali aplikasi untuk memastikan catatan tersimpan.
-7. Matikan mode pesawat dan pastikan indikator internet berubah. Indikator ini hanya menunjukkan koneksi; belum berarti riset online telah aktif.
+## Catatan perangkat
+- Sasaran awal: Vivo Y17, Android 9, RAM 6 GB.
+- Model Qwen2.5 1.5B Q4_K_M disimpan di penyimpanan privat aplikasi; unduh sekali, tidak dibundel di APK.
+- Model memerlukan ruang sekitar 1 GB dan RAM tambahan saat dimuat.
+- Kinerja belum dijamin sebelum uji langsung. Jika model gagal dimuat atau HP terlalu panas/lambat, hentikan dan laporkan pesan yang muncul; model yang lebih kecil akan disiapkan.
+- Aplikasi menargetkan arm64-v8a dan Android API 24+. Android 9 adalah API 28.
 
-## Perangkat sasaran
-- Android 9 atau lebih baru (minSdk 23).
-- Target awal pengujian: Vivo Y17.
-- Build debug bukan rilis Play Store dan belum ditandatangani dengan kunci rilis permanen.
+## Instalasi
+Jika Android menolak pembaruan karena tanda tangan APK debug berbeda, cadangkan data yang diperlukan lalu hapus versi lama sebelum memasang versi baru. Menghapus aplikasi dapat menghapus data lokal.
 
-## Keamanan
-Jangan masukkan seed phrase, private key, OTP, kata sandi, atau data rahasia ke aplikasi. GIA tidak melakukan transaksi, penarikan, perdagangan, atau pengiriman pesan otomatis.
+## Batasan yang masih ada
+- Riset internet dan harga pasar otomatis belum diintegrasikan.
+- Penjadwalan otomatis saat aplikasi ditutup belum diintegrasikan.
+- Tidak ada transaksi atau perdagangan kripto otomatis.
+- Build debug bukan rilis Play Store dan belum memakai kunci rilis permanen.
+
+Jangan masukkan seed phrase, private key, OTP, kata sandi, atau data rahasia ke aplikasi.
