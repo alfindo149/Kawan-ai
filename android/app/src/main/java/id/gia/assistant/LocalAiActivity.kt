@@ -236,7 +236,7 @@ class LocalAiActivity : Activity() {
                 loadedModel = withContext(Dispatchers.Default) {
                     Llama.loadModel(
                         modelFile.absolutePath,
-                        LlamaConfig(contextSize = 1024, threads = 3, gpuLayers = 0)
+                        LlamaConfig(contextSize = 1024, threads = 4, gpuLayers = 0)
                     )
                 }
                 statusView?.text = "AI lokal aktif. Tidak perlu internet untuk percakapan."
@@ -262,7 +262,7 @@ class LocalAiActivity : Activity() {
         }
         if (busy) return
         inputView?.setText("")
-        chatView?.append("\n\nKamu: $question\n\nGIA sedang berpikir...")
+        chatView?.append("\n\nKamu: $question\n\nGIA sedang menyusun jawaban singkat...")
         busy = true
         setControlsEnabled(false)
         scope.launch {
@@ -272,12 +272,12 @@ class LocalAiActivity : Activity() {
                     Llama.complete(
                         activeModel,
                         prompt = prompt,
-                        systemPrompt = "Namamu GIA. Kamu asisten AI perempuan yang ramah, lembut, cerdas, jujur, dan berbicara bahasa Indonesia seperti sahabat. Jangan mengaku melakukan tindakan yang belum dilakukan. Untuk keputusan uang atau kripto, jelaskan risiko dan jangan menjanjikan keuntungan.",
-                        maxTokens = 160
+                        systemPrompt = "Namamu GIA. Jawab dalam bahasa Indonesia dengan ramah, jelas, dan langsung ke inti. Utamakan jawaban singkat 2-5 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Untuk uang atau kripto, jelaskan risiko dan jangan menjanjikan keuntungan.",
+                        maxTokens = 96
                     )
                 }
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
-                if (history.length > 4500) history.delete(0, history.length - 3500)
+                if (history.length > 1800) history.delete(0, history.length - 1400)
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
             } catch (error: Exception) {
