@@ -33,7 +33,7 @@ public final class GiaResearchWorker extends Worker {
     private static final String KEY_REPORTS = "research_reports_v1";
     private static final String CHANNEL = "gia_research";
     private static final String[] QUERIES = {
-        "peluang jasa kelistrikan Indonesia UMKM proyek",
+        "peluang jasa kelistrikan Cilacap Jawa Tengah instalasi listrik proyek",
         "peluang usaha digital UMKM Indonesia",
         "freelance desain konten digital Indonesia",
         "risiko regulasi aset kripto Indonesia"
