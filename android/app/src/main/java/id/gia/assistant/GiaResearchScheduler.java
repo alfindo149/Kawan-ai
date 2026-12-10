@@ -29,7 +29,7 @@ public final class GiaResearchScheduler {
             .build();
         Context app = context.getApplicationContext();
         WorkManager.getInstance(app).enqueueUniquePeriodicWork(
-            PERIODIC_NAME, ExistingPeriodicWorkPolicy.UPDATE, periodic);
+            PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, periodic);
         if (app.getSharedPreferences("gia_autonomy_local", Context.MODE_PRIVATE)
                 .getString("research_last_run", "").isEmpty()) runNow(app);
     }
