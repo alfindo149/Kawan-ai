@@ -52,6 +52,7 @@ class LocalAiActivity : Activity() {
     private var inputView: EditText? = null
     private val history = StringBuilder()
     private var busy = false
+    private var inBackground = false
     private var researchContext = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -255,6 +256,7 @@ class LocalAiActivity : Activity() {
                 chatView?.append("\n\nGIA: Model belum bisa dijalankan. Jika HP terasa berat, kita perlu mencoba model yang lebih kecil.")
             } finally {
                 busy = false
+                if (inBackground) releaseLoadedModel()
                 setControlsEnabled(true)
                 refreshStatus(keepActive = true)
             }
@@ -293,6 +295,7 @@ class LocalAiActivity : Activity() {
                 chatView?.append("\nGIA: Maaf, aku mengalami kesalahan: ${error.message}")
             } finally {
                 busy = false
+                if (inBackground) releaseLoadedModel()
                 setControlsEnabled(true)
                 refreshStatus(keepActive = true)
             }
@@ -325,10 +328,39 @@ class LocalAiActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun releaseLoadedModel() {
+        val model = loadedModel
+        loadedModel = null
+        if (model != null) {
+            try { Llama.releaseModel(model) } catch (_: Exception) {}
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        inBackground = false
+        refreshStatus(keepActive = true)
+    }
+
+    override fun onStop() {
+        inBackground = true
+        // Free native model memory when the chat screen is no longer visible.
+        // If inference is active, release it from that operation's finally block.
+        if (!busy) releaseLoadedModel()
+        super.onStop()
+    }
+
+    override fun onBackPressed() {
+        if (busy) {
+            Toast.makeText(this, "Tunggu proses GIA selesai sebelum keluar.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        super.onBackPressed()
+    }
+
     override fun onDestroy() {
         activeDownload?.disconnect()
-        loadedModel?.let { try { Llama.releaseModel(it) } catch (_: Exception) {} }
-        loadedModel = null
+        if (!busy) releaseLoadedModel()
         scope.cancel()
         super.onDestroy()
     }
