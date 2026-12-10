@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - gia-local-transition
+      - gia-autonomous-final
       - gia-local-ai-integration
     paths:
       - 'android/**'
@@ -51,6 +52,10 @@ jobs:
           test -f android/app/src/main/java/id/gia/assistant/MainActivity.java
           test -f android/app/src/main/java/id/gia/assistant/LocalAiActivity.kt
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaResearchWorker.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaResearchScheduler.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaLocalAnalysisWorker.kt
+          test -f android/app/src/main/java/id/gia/assistant/GiaLocalAnalysisScheduler.java
       - name: Build debug APK
         working-directory: android
         run: sh ./gradlew --no-daemon assembleDebug

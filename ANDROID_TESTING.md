@@ -8,6 +8,7 @@
 - Tidak ada pemanggilan Gemini atau Supabase pada aplikasi Android lokal ini.
 
 ## Menyiapkan AI lokal
+- Sebelum unduh, GIA meminta persetujuan dan memeriksa ruang kosong minimal 1,2 GB. Jangan mulai unduhan jika ruang tidak cukup.
 1. Pasang APK debug GIA.
 2. Buka dashboard lalu tekan **AI LOKAL**.
 3. Sambungkan ke Wi-Fi. Tekan tombol unduh model; ukuran sekitar 986 MB.
@@ -27,8 +28,11 @@
 Jika Android menolak pembaruan karena tanda tangan APK debug berbeda, cadangkan data yang diperlukan lalu hapus versi lama sebelum memasang versi baru. Menghapus aplikasi dapat menghapus data lokal.
 
 ## Batasan yang masih ada
-- Riset internet dan harga pasar otomatis belum diintegrasikan.
-- Penjadwalan otomatis saat aplikasi ditutup belum diintegrasikan.
+- Riset berita/peluang berjalan otomatis melalui WorkManager setiap 12 jam saat jaringan tersedia; jadwal dapat ditunda oleh Doze/penghemat baterai.
+- Sumber saat ini adalah Google News RSS, bukan API pasar real-time. Periksa tautan dan tanggal setiap artikel.
+- Buka dashboard, tekan Perbarui laporan, atau Riset sekarang. Setelah artikel terkumpul, tekan AI LOKAL; konteks laporan terbaru sudah disiapkan di kolom pesan untuk dianalisis.
+- Pastikan izin notifikasi diberikan di Android 13+ agar pemberitahuan riset tampil.
+- Uji dengan aplikasi ditutup, jaringan aktif, dan tunggu jendela WorkManager; eksekusi tidak dijamin tepat pada menit tertentu.
 - Tidak ada transaksi atau perdagangan kripto otomatis.
 - Build debug bukan rilis Play Store dan belum memakai kunci rilis permanen.
 
