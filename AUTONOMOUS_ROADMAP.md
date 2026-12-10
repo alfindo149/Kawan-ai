@@ -1,39 +1,31 @@
-# GIA Autonomous — Tahap 1
+# GIA Autonomous Hybrid — Roadmap
 
-## Keputusan produk
+## Konfigurasi
 - Modal awal: Rp0.
-- Jalur pendapatan: bisnis digital dan analisis kripto.
-- Kemandirian: riset dan analisis otomatis; tindakan yang berdampak pada uang atau pihak lain tetap menunggu persetujuan pemilik.
-- Perangkat sasaran awal: Vivo Y17 (RAM 6 GB, penyimpanan 128 GB).
-- Prioritas: operasi lokal dan memori lokal; tidak bergantung pada login Gemini atau Supabase.
+- Jalur: bisnis digital dan analisis pasar kripto.
+- Otak utama yang dituju: model bahasa lokal di perangkat.
+- Internet: hanya untuk riset dan data pasar saat diminta/terjadwal.
+- Perangkat sasaran: Vivo Y17, RAM 6 GB, Android 9.
+- Tindakan berdampak pada uang, akun, atau pihak lain tetap memerlukan persetujuan pemilik.
 
-## Status teknis yang ditemukan
-- APK Android saat ini adalah pembungkus WebView yang membuka GitHub Pages, bukan aplikasi AI offline.
-- Cabang `gia-local-transition` sudah ada.
-- Halaman web di cabang ini masih memanggil Supabase Auth, tabel memori, fungsi `kawan-chat`, `kawan-research`, dan fungsi kreatif. Jadi cabang ini belum bebas dari Supabase/Gemini.
-- UI lama memiliki sebagian riwayat chat di localStorage, tetapi itu bukan model AI lokal.
-- Model lokal belum terbukti terpasang atau berjalan di Vivo Y17.
+## Status fondasi (commit tahap hybrid)
+- Android WebView diarahkan ke `file:///android_asset/index.html`, bukan GitHub Pages.
+- Dashboard lokal menyediakan rencana kerja harian, centang tugas melalui Java bridge + SharedPreferences, buku kas sederhana, dan catatan riset melalui penyimpanan lokal.
+- Dashboard tidak memanggil Gemini, Supabase, atau layanan cloud.
+- Status model ditampilkan jujur: model bahasa lokal belum dipasang. Karena itu, dashboard saat ini bukan chatbot AI offline dan belum dapat melakukan penalaran bahasa secara mandiri.
+- Indikator internet hanya membaca status koneksi perangkat; pengambilan data web belum diimplementasikan.
 
-## Tahap 1 — fondasi lokal
-File `GiaAutonomyEngine.java` menambahkan rencana kerja harian dan status tugas menggunakan SharedPreferences. Data ini disimpan di perangkat. Mesin ini belum melakukan riset internet, belum menjalankan model bahasa, belum mengirim pesan, dan tidak melakukan transaksi.
+## Tahap selanjutnya
+1. Uji build APK dari GitHub Actions dan uji pemasangan pada Vivo Y17.
+2. Pilih runtime inferensi Android yang kompatibel dengan Android 9/ARM64 dan uji model quantized kecil; ukur RAM, suhu, kecepatan token, dan ruang penyimpanan sebelum menetapkan model.
+3. Tambahkan adapter model lokal melalui API yang teruji; jangan mengklaim AI lokal aktif sebelum inferensi benar-benar berjalan.
+4. Tambahkan modul riset online dengan sumber dan tanggal yang jelas. Internet tidak boleh mengirim data pribadi tanpa izin.
+5. Tambahkan ekspor/impor cadangan lokal.
+6. Tambahkan pekerjaan terjadwal setelah batasan Android Doze, baterai, dan izin diuji.
 
-## Tahap 2 — dashboard Android lokal
-- Alihkan WebView dari URL internet ke aset lokal aplikasi.
-- Tampilkan daftar tugas harian, status, catatan peluang, dan buku kas lokal.
-- Tambahkan ekspor/impor cadangan lokal yang dikendalikan pemilik.
-
-## Tahap 3 — mesin analisis
-- Uji model bahasa lokal yang kompatibel dengan perangkat dan RAM tersedia sebelum memilih ukuran model.
-- Jika model tidak muat atau terlalu lambat, jangan mengklaim fitur AI lokal aktif.
-- Riset pasar/kripto memerlukan sumber data yang dapat diverifikasi; hasil diberi tanggal dan sumber.
-
-## Tahap 4 — pendapatan
-- Mulai dari jasa dan produk digital tanpa biaya awal.
-- GIA boleh menyiapkan draf, daftar calon pelanggan, dan laporan.
-- Pengiriman, publikasi, penjualan, penarikan dana, transfer, serta perdagangan kripto harus disetujui pemilik.
-
-## Batas keamanan
+## Batas keselamatan dan kejujuran
 - Tidak menyimpan seed phrase, private key, OTP, atau kata sandi.
-- Tidak menjanjikan keuntungan atau melakukan transaksi otomatis.
-- Tidak mengirim spam, membuat akun palsu, memanipulasi engagement, atau menjalankan skema ilegal.
-- Tidak ada proses 24/7 pada tahap ini. Pekerjaan terjadwal di latar belakang baru ditambahkan setelah kebutuhan baterai, Android, dan izin diuji.
+- Tidak mengeksekusi transfer, penarikan, pembelian, penjualan, atau perdagangan kripto secara otomatis.
+- Tidak mengirim pesan/penawaran massal otomatis.
+- Tidak menjanjikan pendapatan atau keuntungan.
+- Semua angka pemasukan adalah catatan manual sampai terhubung ke sumber pembayaran yang sah dan diverifikasi.
