@@ -14,15 +14,16 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function loadTasks(){
+function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+ function loadTasks(){
  try{if(window.GIA&&typeof GIA.getDailyPlanJson==="function")return JSON.parse(GIA.getDailyPlanJson());}catch(e){}
- const key="gia_fallback_tasks_v1",day=new Date().toISOString().slice(0,10);
+ const key="gia_fallback_tasks_v1",day=localDay();
  try{let v=JSON.parse(localStorage.getItem(key)||"null");if(v&&v.day===day)return v.tasks;}catch(e){}
  const tasks=[{id:"research",title:"Cari peluang pendapatan",detail:"Catat tiga peluang jasa atau proyek digital yang realistis.",completed:false},{id:"digital",title:"Siapkan satu contoh produk",detail:"Buat contoh konten, desain, atau penawaran jasa.",completed:false},{id:"prospect",title:"Susun daftar calon pelanggan",detail:"Siapkan daftar calon pelanggan dan draf pesan. Jangan kirim otomatis.",completed:false},{id:"crypto",title:"Amati pasar tanpa transaksi",detail:"Catat tren dan risiko. Bukan sinyal beli/jual.",completed:false},{id:"finance",title:"Perbarui catatan keuangan",detail:"Catat pemasukan dan biaya yang benar-benar terjadi.",completed:false}];
  localStorage.setItem(key,JSON.stringify({day,tasks}));return tasks;
 }
 let tasks=loadTasks();
-function persistTasks(){try{localStorage.setItem("gia_fallback_tasks_v1",JSON.stringify({day:new Date().toISOString().slice(0,10),tasks}));}catch(e){}}
+function persistTasks(){try{localStorage.setItem("gia_fallback_tasks_v1",JSON.stringify({day:localDay(),tasks}));}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function renderTasks(){const done=tasks.filter(t=>t.completed).length;$("tasks").innerHTML=tasks.map(t=>'<label class="task '+(t.completed?'done':'')+'"><input type="checkbox" '+(t.completed?'checked':'')+' onchange="toggleTask(\''+t.id+'\',this.checked)"><span><strong>'+esc(t.title)+'</strong><small>'+esc(t.detail)+'</small></span></label>').join("");$("progressText").textContent=done+"/"+tasks.length+" selesai";$("progress").style.width=(done/tasks.length*100)+"%";let s=done+" dari "+tasks.length+" tugas harian selesai";try{if(window.GIA&&GIA.getStatusSummary)s=GIA.getStatusSummary();}catch(e){}$("summary").textContent=s;}
 function toggleTask(id,v){let t=tasks.find(x=>x.id===id);if(t)t.completed=v;try{if(window.GIA&&GIA.setCompleted)GIA.setCompleted(id,v);else persistTasks();}catch(e){persistTasks()}renderTasks();}
