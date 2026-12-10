@@ -31,6 +31,10 @@ jobs:
       - name: Check project structure
         run: |
           test -f android/settings.gradle
+          test -f android/gradlew
+          test -f android/gradlew.bat
+          test -f android/gradle/wrapper/gradle-wrapper.jar
+          test -f android/gradle/wrapper/gradle-wrapper.properties
           test -f android/build.gradle
           test -f android/app/build.gradle
           test -f android/app/src/main/AndroidManifest.xml
@@ -39,7 +43,7 @@ jobs:
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: sh ./gradlew --no-daemon assembleDebug
       - name: Verify APK package
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
