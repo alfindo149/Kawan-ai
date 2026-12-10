@@ -6,12 +6,17 @@ on:
     branches:
       - main
       - gia-local-transition
+      - gia-local-ai-integration
     paths:
       - 'android/**'
       - '.github/workflows/build-gia-apk.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: gia-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -40,6 +45,7 @@ jobs:
           test -f android/app/src/main/AndroidManifest.xml
           test -f android/app/src/main/assets/index.html
           test -f android/app/src/main/java/id/gia/assistant/MainActivity.java
+          test -f android/app/src/main/java/id/gia/assistant/LocalAiActivity.kt
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
       - name: Build debug APK
         working-directory: android
