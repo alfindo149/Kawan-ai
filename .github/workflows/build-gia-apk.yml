@@ -6,12 +6,17 @@ on:
     branches:
       - main
       - gia-local-transition
+      - gia-local-ai-integration
     paths:
       - 'android/**'
       - '.github/workflows/build-gia-apk.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: gia-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -40,6 +45,7 @@ jobs:
           test -f android/app/src/main/AndroidManifest.xml
           test -f android/app/src/main/assets/index.html
           test -f android/app/src/main/java/id/gia/assistant/MainActivity.java
+          test -f android/app/src/main/java/id/gia/assistant/LocalAiActivity.kt
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
       - name: Build debug APK
         working-directory: android
@@ -50,6 +56,9 @@ jobs:
           test -s "$APK"
           unzip -l "$APK" | grep -q 'assets/index.html'
           unzip -l "$APK" | grep -q 'classes.dex'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama_jni.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-cpu.so'
           echo "APK_BYTES=$(stat -c%s "$APK")" >> "$GITHUB_STEP_SUMMARY"
           echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
           echo "Package contents verified: local dashboard and compiled Android code are present." >> "$GITHUB_STEP_SUMMARY"
