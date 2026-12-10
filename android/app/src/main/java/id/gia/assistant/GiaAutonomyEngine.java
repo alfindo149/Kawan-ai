@@ -96,6 +96,9 @@ public final class GiaAutonomyEngine {
         try {
             value.put("lastRun", prefs.getString("research_last_run", "Belum pernah"));
             value.put("status", prefs.getString("research_last_status", "Menunggu jadwal riset pertama"));
+            value.put("aiSummary", prefs.getString("research_ai_summary", ""));
+            value.put("aiStatus", prefs.getString("research_ai_status", "Analisis lokal menunggu laporan dan kondisi perangkat aman."));
+            value.put("aiSummaryAt", prefs.getString("research_ai_summary_at", ""));
         } catch (JSONException ignored) {}
         return value.toString();
     }
