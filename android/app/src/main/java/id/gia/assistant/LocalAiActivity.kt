@@ -258,7 +258,7 @@ class LocalAiActivity : Activity() {
                 busy = false
                 if (inBackground) releaseLoadedModel()
                 setControlsEnabled(true)
-                refreshStatus(keepActive = true)
+                refreshStatus(keepActive = !inBackground)
             }
         }
     }
@@ -297,7 +297,7 @@ class LocalAiActivity : Activity() {
                 busy = false
                 if (inBackground) releaseLoadedModel()
                 setControlsEnabled(true)
-                refreshStatus(keepActive = true)
+                refreshStatus(keepActive = !inBackground)
             }
         }
     }
@@ -339,7 +339,7 @@ class LocalAiActivity : Activity() {
     override fun onStart() {
         super.onStart()
         inBackground = false
-        refreshStatus(keepActive = true)
+        refreshStatus()
     }
 
     override fun onStop() {
