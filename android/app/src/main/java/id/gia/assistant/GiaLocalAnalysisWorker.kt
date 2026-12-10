@@ -61,6 +61,9 @@ class GiaLocalAnalysisWorker(context: Context, params: WorkerParameters) : Worke
                 .putString("research_ai_summary_at", System.currentTimeMillis().toString())
                 .apply()
             return Result.success()
+        } catch (error: OutOfMemoryError) {
+            prefs.edit().putString("research_ai_status", "RAM tidak cukup untuk analisis latar belakang; laporan tetap tersimpan.").apply()
+            return Result.failure()
         } catch (error: Exception) {
             prefs.edit()
                 .putString("research_ai_status", "Analisis lokal belum berhasil: " + (error.message ?: error.javaClass.simpleName))
