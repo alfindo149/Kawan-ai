@@ -27,8 +27,11 @@ public final class GiaResearchScheduler {
             .setConstraints(constraints)
             .addTag("gia_research")
             .build();
-        WorkManager.getInstance(context.getApplicationContext()).enqueueUniquePeriodicWork(
+        Context app = context.getApplicationContext();
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             PERIODIC_NAME, ExistingPeriodicWorkPolicy.UPDATE, periodic);
+        if (app.getSharedPreferences("gia_autonomy_local", Context.MODE_PRIVATE)
+                .getString("research_last_run", "").isEmpty()) runNow(app);
     }
 
     public static void runNow(Context context) {
