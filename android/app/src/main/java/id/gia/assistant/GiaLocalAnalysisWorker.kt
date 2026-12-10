@@ -1,7 +1,7 @@
 package id.gia.assistant
 
 import android.content.Context
-import androidx.work.Worker
+import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
@@ -10,13 +10,13 @@ import org.json.JSONArray
 import java.io.File
 
 /** Runs bounded offline analysis only when Android considers the device idle and battery is not low. */
-class GiaLocalAnalysisWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+class GiaLocalAnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     companion object {
         private const val PREFS = "gia_autonomy_local"
         private const val MODEL_NAME = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
     }
 
-    override fun doWork(): Result {
+    override suspend fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val modelFile = File(File(applicationContext.filesDir, "models"), MODEL_NAME)
         if (!modelFile.isFile || modelFile.length() < 850_000_000L) {
