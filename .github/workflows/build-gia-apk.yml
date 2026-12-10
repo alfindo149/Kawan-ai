@@ -51,6 +51,8 @@ jobs:
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
           test -f android/app/src/main/java/id/gia/assistant/GiaResearchWorker.java
           test -f android/app/src/main/java/id/gia/assistant/GiaResearchScheduler.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaLocalAnalysisWorker.kt
+          test -f android/app/src/main/java/id/gia/assistant/GiaLocalAnalysisScheduler.java
       - name: Build debug APK
         working-directory: android
         run: sh ./gradlew --no-daemon assembleDebug
