@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
         root.addView(localAi, buttonParams);
         localAi.setOnClickListener(v -> startActivity(new Intent(this, LocalAiActivity.class)));
         setContentView(root);
+        GiaResearchScheduler.ensureScheduled(this);
         webView.loadUrl("file:///android_asset/index.html");
     }
     private int dp(int value) {
