@@ -195,6 +195,7 @@ class LocalAiActivity : Activity() {
                     }
                 }
                 statusView?.text = "Model selesai diunduh dan lolos pemeriksaan integritas."
+                GiaLocalAnalysisScheduler.runWhenSafe(this@LocalAiActivity)
                 Toast.makeText(this@LocalAiActivity, "Model GIA berhasil diunduh.", Toast.LENGTH_LONG).show()
             } catch (error: CancellationException) {
                 tempFile.delete()
@@ -230,6 +231,7 @@ class LocalAiActivity : Activity() {
                     )
                 }
                 statusView?.text = "AI lokal aktif. Tidak perlu internet untuk percakapan."
+                GiaLocalAnalysisScheduler.runWhenSafe(this@LocalAiActivity)
                 chatView?.append("\n\nGIA: Aku sudah siap, kawan. Sekarang percakapan diproses di HP ini.")
             } catch (error: Exception) {
                 statusView?.text = "Model gagal dimuat: ${error.message ?: "RAM tidak cukup"}"
