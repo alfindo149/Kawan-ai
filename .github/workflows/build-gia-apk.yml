@@ -2,6 +2,10 @@ name: Build GIA Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-gia-apk.yml'
   push:
     branches:
       - main
