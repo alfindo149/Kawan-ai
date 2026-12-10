@@ -20,6 +20,7 @@ public final class GiaAutonomyEngine {
     private static final String KEY_DAY = "plan_day";
     private static final String KEY_TASKS = "plan_tasks";
     private final SharedPreferences prefs;
+    private final Context context;
 
     public static final class Task {
         public final String id, category, title, detail;
@@ -47,7 +48,8 @@ public final class GiaAutonomyEngine {
     }
 
     public GiaAutonomyEngine(Context context) {
-        prefs=context.getApplicationContext().getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+        this.context=context.getApplicationContext();
+        prefs=this.context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
     }
 
     private String today() {
@@ -82,6 +84,27 @@ public final class GiaAutonomyEngine {
         for(Task t:tasks) if(t.completed) done++;
         return done+" dari "+tasks.size()+" tugas selesai";
     }
+
+    @JavascriptInterface
+    public synchronized String getResearchReportJson() {
+        return prefs.getString("research_reports_v1", "[]");
+    }
+
+    @JavascriptInterface
+    public synchronized String getResearchStatusJson() {
+        JSONObject value = new JSONObject();
+        try {
+            value.put("lastRun", prefs.getString("research_last_run", "Belum pernah"));
+            value.put("status", prefs.getString("research_last_status", "Menunggu jadwal riset pertama"));
+        } catch (JSONException ignored) {}
+        return value.toString();
+    }
+
+    @JavascriptInterface
+    public void runResearchNow() { GiaResearchScheduler.runNow(context); }
+
+    @JavascriptInterface
+    public void ensureResearchSchedule() { GiaResearchScheduler.ensureScheduled(context); }
 
     private List<Task> starterPlan() {
         List<Task> a=new ArrayList<>();
