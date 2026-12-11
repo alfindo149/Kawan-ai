@@ -152,8 +152,16 @@ class LocalAiActivity : Activity() {
         setContentView(root)
     }
 
+    private fun hasModelFile(): Boolean = modelFile.isFile && modelFile.length() in MIN_MODEL_BYTES..MAX_MODEL_BYTES
+
     private fun downloadModel() {
         if (busy) return
+        if (hasModelFile()) {
+            statusView?.text = "Model sudah tersimpan di HP (${modelFile.length() / (1024 * 1024)} MB). Tidak perlu mengunduh ulang."
+            Toast.makeText(this, "Model GIA sudah ada di penyimpanan.", Toast.LENGTH_SHORT).show()
+            refreshStatus()
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("Unduh model AI GIA")
             .setMessage("Ukuran model sekitar 986 MB. Disarankan memakai Wi-Fi dan memastikan ruang kosong minimal 1,2 GB. Model hanya diunduh setelah kamu menyetujui. Lanjutkan?")
@@ -254,7 +262,7 @@ class LocalAiActivity : Activity() {
 
     private fun loadModel() {
         if (busy || loadedModel != null) return
-        if (!modelFile.isFile || modelFile.length() < MIN_MODEL_BYTES) {
+        if (!hasModelFile()) {
             statusView?.text = "Model belum lengkap. Unduh model terlebih dahulu."
             return
         }
@@ -263,6 +271,25 @@ class LocalAiActivity : Activity() {
         statusView?.text = "Memuat model ke RAM. Tutup aplikasi lain dan tunggu..."
         scope.launch {
             try {
+                val verified = withContext(Dispatchers.IO) {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    modelFile.inputStream().use { input ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    val actual = digest.digest().joinToString("") {
+                        String.format(Locale.US, "%02x", it.toInt() and 0xff)
+                    }
+                    actual.equals(MODEL_SHA256, ignoreCase = true)
+                }
+                if (!verified) {
+                    modelFile.delete()
+                    error("Pemeriksaan model gagal. File rusak sudah dibuang agar tidak dipakai; unduh ulang hanya jika diperlukan.")
+                }
                 loadedModel = withContext(Dispatchers.Default) {
                     Llama.loadModel(
                         modelFile.absolutePath,
@@ -324,8 +351,8 @@ class LocalAiActivity : Activity() {
     }
 
     private fun setControlsEnabled(enabled: Boolean) {
-        downloadButton?.isEnabled = enabled && loadedModel == null
-        loadButton?.isEnabled = enabled && modelFile.isFile && loadedModel == null
+        downloadButton?.isEnabled = enabled && loadedModel == null && !hasModelFile()
+        loadButton?.isEnabled = enabled && hasModelFile() && loadedModel == null
         sendButton?.isEnabled = enabled && loadedModel?.isLoaded == true
     }
 
@@ -335,7 +362,7 @@ class LocalAiActivity : Activity() {
             loadButton?.isEnabled = false
             downloadButton?.isEnabled = false
         } else {
-            val present = modelFile.isFile && modelFile.length() >= MIN_MODEL_BYTES
+            val present = hasModelFile()
             if (!keepActive) statusView?.text = if (present) {
                 "Model tersedia (${modelFile.length() / (1024 * 1024)} MB). Tekan Muat Model."
             } else {
