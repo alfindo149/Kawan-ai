@@ -82,7 +82,7 @@ class LocalAiActivity : Activity() {
                     .append(" | ").append(item.optString("published").take(35))
                     .append("\n")
             }
-            summary.toString().takeLast(1400)
+            summary.toString().takeLast(900)
         } catch (_: Exception) {
             ""
         }
@@ -309,7 +309,7 @@ class LocalAiActivity : Activity() {
                     )
                 }
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
-                if (history.length > 5000) history.delete(0, history.length - 4000)
+                if (history.length > 2800) history.delete(0, history.length - 2200)
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
             } catch (error: Exception) {
