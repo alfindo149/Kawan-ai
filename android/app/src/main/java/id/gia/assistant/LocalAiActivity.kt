@@ -80,7 +80,7 @@ class LocalAiActivity : Activity() {
                 summary.append("- ").append(title)
                     .append(" | ").append(item.optString("source").take(50))
                     .append(" | ").append(item.optString("published").take(35))
-                    .append("\\n")
+                    .append("\n")
             }
             summary.toString().takeLast(1400)
         } catch (_: Exception) {
