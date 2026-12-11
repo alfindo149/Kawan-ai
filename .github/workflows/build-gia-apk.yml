@@ -68,6 +68,7 @@ jobs:
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama_jni.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-cpu.so'
+          echo "SOURCE_COMMIT=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "APK_BYTES=$(stat -c%s "$APK")" >> "$GITHUB_STEP_SUMMARY"
           echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
           echo "Package contents verified: local dashboard and compiled Android code are present." >> "$GITHUB_STEP_SUMMARY"
