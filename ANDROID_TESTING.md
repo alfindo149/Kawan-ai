@@ -1,35 +1,48 @@
-# GIA Android 1.1.0 — Panduan Uji
+# GIA Android 1.2.0 — Panduan uji dan kesiapan
 
-## Fitur fondasi
-- Dashboard lokal dan daftar tugas harian tetap dapat dibuka tanpa internet.
-- Daftar tugas tersimpan di SharedPreferences Android.
-- Buku kas dan catatan riset tersimpan di penyimpanan lokal.
-- Tombol **AI LOKAL** membuka layar percakapan di perangkat.
-- Tidak ada pemanggilan Gemini atau Supabase pada aplikasi Android lokal ini.
+## Status build
+- Kode pada cabang `gia-autonomous-final` berhasil dibangun sebagai APK debug.
+- Build CI memeriksa struktur proyek, hasil APK, dashboard, DEX, dan pustaka native ARM64.
+- Build sukses bukan pengganti uji langsung pada Vivo Y17. Inferensi model, kecepatan, suhu, konsumsi baterai, notifikasi, dan penjadwalan latar belakang belum dapat dinyatakan lulus sebelum uji perangkat.
+
+## Fitur yang disiapkan
+- Dashboard, rencana tugas, catatan, dan buku kas disimpan lokal di perangkat.
+- Percakapan memakai Qwen2.5-1.5B-Instruct Q4_K_M melalui runtime llama Android; model diunduh terpisah, tidak dimasukkan ke APK.
+- Riset internet memakai Google News RSS untuk empat topik. Judul, sumber, tanggal, dan tautan disimpan lokal.
+- Analisis laporan memakai model lokal. Tidak ada transaksi otomatis, sinyal beli/jual, atau pengiriman pesan otomatis.
+- Aplikasi Android tidak memerlukan login Gemini atau Supabase.
 
 ## Menyiapkan AI lokal
-1. Pasang APK debug GIA.
+1. Pasang APK GIA.
 2. Buka dashboard lalu tekan **AI LOKAL**.
-3. Sambungkan ke Wi-Fi. Tekan tombol unduh model; ukuran sekitar 986 MB.
-4. Tunggu sampai unduhan selesai dan pemeriksaan SHA-256 dinyatakan berhasil.
-5. Tekan **Muat model ke memori HP**. Tutup aplikasi lain dan tunggu.
-6. Setelah status AI lokal aktif, kirim pertanyaan sederhana dalam bahasa Indonesia.
-7. Aktifkan mode pesawat dan coba bertanya lagi. Jika jawaban tetap muncul, inferensi lokal berjalan.
+3. Sambungkan ke Wi-Fi. Tekan tombol unduh model dan setujui unduhan sekitar 986 MB.
+4. Pastikan ruang kosong minimal 1,2 GB sebelum mengunduh.
+5. Tunggu unduhan selesai dan pemeriksaan SHA-256 berhasil.
+6. Tekan **Muat model ke memori HP**. Tutup aplikasi berat dan tunggu.
+7. Kirim pertanyaan sederhana. Setelah jawaban berhasil, aktifkan mode pesawat dan ulangi pertanyaan untuk menguji inferensi offline.
+
+## Pengujian riset otomatis
+1. Pastikan internet tersedia dan buka dashboard.
+2. Tekan **Riset sekarang**; tunggu sampai status dan laporan diperbarui.
+3. Periksa sumber, tanggal, judul, dan tautan artikel.
+4. Buka **AI LOKAL** dan periksa analisis laporan.
+5. Biarkan jadwal WorkManager berjalan. Interval 12 jam adalah interval minimum/target penjadwalan, bukan janji eksekusi tepat waktu. Android dapat menunda pekerjaan karena Doze, baterai, jaringan, atau pengaturan vendor.
 
 ## Catatan perangkat
 - Sasaran awal: Vivo Y17, Android 9, RAM 6 GB.
-- Model Qwen2.5 1.5B Q4_K_M disimpan di penyimpanan privat aplikasi; unduh sekali, tidak dibundel di APK.
-- Model memerlukan ruang sekitar 1 GB dan RAM tambahan saat dimuat.
-- Kinerja belum dijamin sebelum uji langsung. Jika model gagal dimuat atau HP terlalu panas/lambat, hentikan dan laporkan pesan yang muncul; model yang lebih kecil akan disiapkan.
-- Aplikasi menargetkan arm64-v8a dan Android API 24+. Android 9 adalah API 28.
+- Model disimpan di penyimpanan privat aplikasi dan memerlukan sekitar 1 GB ruang serta RAM tambahan saat dimuat.
+- Layar AI melepas model native saat tidak terlihat untuk mengurangi pemakaian RAM; pengguna mungkin perlu memuat model lagi saat kembali ke layar AI.
+- Kinerja dan kestabilan belum dijamin sebelum uji langsung. Jika gagal dimuat, terlalu lambat, panas, atau menutup sendiri, hentikan pengujian dan catat pesan/status yang muncul.
+- Aplikasi menargetkan ARM64 dan Android API 24+.
 
-## Instalasi
-Jika Android menolak pembaruan karena tanda tangan APK debug berbeda, cadangkan data yang diperlukan lalu hapus versi lama sebelum memasang versi baru. Menghapus aplikasi dapat menghapus data lokal.
+## Peringatan instalasi dan tanda tangan
+- Paket CI saat ini adalah **APK debug**, bukan rilis Play Store dan belum menggunakan kunci rilis permanen.
+- Kunci debug yang dibuat oleh runner CI dapat berbeda antar-build. Karena itu, APK baru mungkin ditolak sebagai pembaruan di atas APK lama.
+- Jangan menghapus aplikasi lama sebelum memastikan model/data lokal sudah aman. Menghapus aplikasi dapat menghapus model sekitar 986 MB dan seluruh data privat aplikasi.
+- Untuk pembaruan jangka panjang, siapkan kunci rilis permanen yang dikendalikan pemilik proyek melalui GitHub Actions Secrets sebelum menerbitkan versi rilis.
 
-## Batasan yang masih ada
-- Riset internet dan harga pasar otomatis belum diintegrasikan.
-- Penjadwalan otomatis saat aplikasi ditutup belum diintegrasikan.
-- Tidak ada transaksi atau perdagangan kripto otomatis.
-- Build debug bukan rilis Play Store dan belum memakai kunci rilis permanen.
-
-Jangan masukkan seed phrase, private key, OTP, kata sandi, atau data rahasia ke aplikasi.
+## Batasan dan keamanan
+- Google News RSS menyediakan judul dan metadata, bukan isi lengkap artikel atau data pasar real-time. Baca sumber asli sebelum mengambil keputusan.
+- Analisis AI adalah ringkasan awal, bukan verifikasi fakta atau nasihat keuangan.
+- Notifikasi memerlukan izin pada Android 13+; tanpa izin, laporan tetap dapat tersimpan.
+- Jangan masukkan seed phrase, private key, OTP, kata sandi, atau data rahasia ke aplikasi.
