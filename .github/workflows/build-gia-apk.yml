@@ -11,6 +11,7 @@ on:
       - main
       - gia-local-transition
       - gia-autonomous-final
+      - gia-install-test-package-v2
       - gia-local-ai-integration
     paths:
       - 'android/**'
