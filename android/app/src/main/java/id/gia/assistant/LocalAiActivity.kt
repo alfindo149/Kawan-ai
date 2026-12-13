@@ -49,6 +49,8 @@ class LocalAiActivity : Activity() {
     private var loadButton: Button? = null
     private var backupButton: Button? = null
     private var restoreButton: Button? = null
+    private var dataBackupButton: Button? = null
+    private var dataRestoreButton: Button? = null
     private var sendButton: Button? = null
     private var saveTaskButton: Button? = null
     private var lastResponseText: String = ""
@@ -109,6 +111,16 @@ class LocalAiActivity : Activity() {
             setOnClickListener { chooseBackupSource() }
         }
         root.addView(restoreButton)
+        dataBackupButton = Button(this).apply {
+            text = "5. Cadangkan memori & pekerjaan GIA"
+            setOnClickListener { chooseDataBackupDestination() }
+        }
+        root.addView(dataBackupButton)
+        dataRestoreButton = Button(this).apply {
+            text = "6. Pulihkan memori & pekerjaan GIA"
+            setOnClickListener { chooseDataBackupSource() }
+        }
+        root.addView(dataRestoreButton)
         chatView = TextView(this).apply {
             text = "Halo kawan! Setelah model selesai diunduh dan dimuat, kamu bisa mengobrol dengan GIA tanpa koneksi internet."
             textSize = 15f
@@ -308,6 +320,8 @@ class LocalAiActivity : Activity() {
         when (requestCode) {
             4101 -> exportModel(uri)
             4102 -> importModel(uri)
+            4103 -> exportLocalData(uri)
+            4104 -> importLocalData(uri)
         }
     }
 
@@ -432,6 +446,122 @@ class LocalAiActivity : Activity() {
                 busy = false
                 setControlsEnabled(true)
                 refreshStatus()
+            }
+        }
+    }
+
+    private val dataBackupKeys = mapOf(
+        "gia_autonomy_local" to listOf(
+            "plan_day", "plan_tasks", "research_reports_v1", "research_last_run",
+            "research_last_status", "research_ai_summary", "research_ai_status",
+            "research_ai_summary_at"
+        ),
+        "gia_control_local" to listOf("work_items", "research_notes")
+    )
+
+    private fun chooseDataBackupDestination() {
+        if (busy) return
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "GIA-Memory-Backup.json")
+        }
+        startActivityForResult(intent, 4103)
+    }
+
+    private fun chooseDataBackupSource() {
+        if (busy) return
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 4104)
+    }
+
+    private fun exportLocalData(uri: android.net.Uri) {
+        if (busy) return
+        busy = true
+        setControlsEnabled(false)
+        scope.launch {
+            try {
+                val backup = withContext(Dispatchers.IO) {
+                    val root = org.json.JSONObject()
+                    root.put("format", "gia-local-data-backup-v1")
+                    root.put("package", packageName)
+                    root.put("createdAt", System.currentTimeMillis())
+                    val prefsObject = org.json.JSONObject()
+                    for ((prefName, keys) in dataBackupKeys) {
+                        val prefs = getSharedPreferences(prefName, MODE_PRIVATE)
+                        val values = org.json.JSONObject()
+                        for (key in keys) {
+                            val value = prefs.all[key]
+                            if (value is String || value is Boolean || value is Int || value is Long || value is Float) {
+                                values.put(key, value)
+                            }
+                        }
+                        prefsObject.put(prefName, values)
+                    }
+                    root.put("preferences", prefsObject)
+                    root.toString(2)
+                }
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(backup)
+                    } ?: error("Lokasi cadangan tidak dapat dibuka.")
+                }
+                statusView?.text = "Cadangan memori dan pekerjaan GIA selesai."
+                Toast.makeText(this@LocalAiActivity, "Data GIA berhasil dicadangkan.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                statusView?.text = "Cadangan data gagal: ${error.message ?: "kesalahan berkas"}"
+            } finally {
+                busy = false
+                setControlsEnabled(true)
+            }
+        }
+    }
+
+    private fun importLocalData(uri: android.net.Uri) {
+        if (busy) return
+        busy = true
+        setControlsEnabled(false)
+        scope.launch {
+            try {
+                val root = withContext(Dispatchers.IO) {
+                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("File cadangan tidak dapat dibuka.")
+                    if (raw.length > 2_000_000) error("File cadangan terlalu besar.")
+                    org.json.JSONObject(raw)
+                }
+                if (root.optString("format") != "gia-local-data-backup-v1") error("Format cadangan GIA tidak dikenali.")
+                if (root.optString("package") != packageName) error("Cadangan berasal dari aplikasi yang berbeda.")
+                val prefsObject = root.optJSONObject("preferences") ?: error("Data cadangan tidak lengkap.")
+                withContext(Dispatchers.IO) {
+                    for ((prefName, keys) in dataBackupKeys) {
+                        val values = prefsObject.optJSONObject(prefName) ?: continue
+                        val editor = getSharedPreferences(prefName, MODE_PRIVATE).edit()
+                        for (key in keys) {
+                            if (!values.has(key)) continue
+                            val value = values.get(key)
+                            when (value) {
+                                is String -> editor.putString(key, value)
+                                is Boolean -> editor.putBoolean(key, value)
+                                is Int -> editor.putInt(key, value)
+                                is Long -> editor.putLong(key, value)
+                                is Double -> editor.putFloat(key, value.toFloat())
+                                else -> error("Tipe data cadangan tidak valid: $key")
+                            }
+                        }
+                        if (!editor.commit()) error("Data $prefName gagal dipulihkan.")
+                    }
+                }
+                statusView?.text = "Memori dan pekerjaan GIA berhasil dipulihkan. Buka ulang Pusat Kendali untuk menyegarkan tampilan."
+                Toast.makeText(this@LocalAiActivity, "Data GIA berhasil dipulihkan.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                statusView?.text = "Pemulihan data gagal: ${error.message ?: "cadangan tidak valid"}"
+            } finally {
+                busy = false
+                setControlsEnabled(true)
             }
         }
     }
@@ -577,6 +707,8 @@ class LocalAiActivity : Activity() {
         loadButton?.isEnabled = enabled && modelFile.isFile && loadedModel == null
         backupButton?.isEnabled = enabled && modelFile.isFile
         restoreButton?.isEnabled = enabled && loadedModel == null
+        dataBackupButton?.isEnabled = enabled
+        dataRestoreButton?.isEnabled = enabled
         sendButton?.isEnabled = enabled && loadedModel?.isLoaded == true
         saveTaskButton?.isEnabled = enabled && lastResponseText.isNotBlank()
     }
@@ -587,6 +719,8 @@ class LocalAiActivity : Activity() {
             loadButton?.isEnabled = false
             downloadButton?.isEnabled = false
             restoreButton?.isEnabled = false
+            dataBackupButton?.isEnabled = true
+            dataRestoreButton?.isEnabled = true
         } else {
             val present = modelFile.isFile && modelFile.length() >= MIN_MODEL_BYTES
             if (!keepActive) statusView?.text = if (present) {
@@ -598,6 +732,8 @@ class LocalAiActivity : Activity() {
             downloadButton?.isEnabled = !busy
             backupButton?.isEnabled = present && !busy
             restoreButton?.isEnabled = !busy
+            dataBackupButton?.isEnabled = !busy
+            dataRestoreButton?.isEnabled = !busy
         }
         sendButton?.isEnabled = loadedModel?.isLoaded == true && !busy
     }
