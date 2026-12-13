@@ -51,6 +51,9 @@ jobs:
           test -f android/app/src/main/java/id/gia/assistant/MainActivity.java
           test -f android/app/src/main/java/id/gia/assistant/LocalAiActivity.kt
           test -f android/app/src/main/java/id/gia/assistant/GiaAutonomyEngine.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaControlBridge.java
+          test -f android/app/src/main/java/id/gia/assistant/AutonomousActivity.java
+          test -f android/app/src/main/assets/autonomous.html
       - name: Build debug APK
         working-directory: android
         run: sh ./gradlew --no-daemon assembleDebug
@@ -59,6 +62,7 @@ jobs:
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -l "$APK" | grep -q 'assets/index.html'
+          unzip -l "$APK" | grep -q 'assets/autonomous.html'
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama_jni.so'
