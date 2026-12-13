@@ -109,6 +109,19 @@ public final class GiaAutonomyEngine {
     @JavascriptInterface
     public void ensureResearchSchedule() { GiaResearchScheduler.ensureScheduled(context); }
 
+    @JavascriptInterface
+    public synchronized String getCryptoMarketJson() {
+        JSONObject value = new JSONObject();
+        try {
+            value.put("snapshot", prefs.getString("crypto_market_snapshot_v1", "{}"));
+            value.put("status", prefs.getString("crypto_market_status", "Menunggu pembaruan harga pertama."));
+        } catch (JSONException ignored) {}
+        return value.toString();
+    }
+
+    @JavascriptInterface
+    public void refreshCryptoMarket() { GiaCryptoMarketScheduler.refreshNow(context); }
+
     private List<Task> starterPlan() {
         List<Task> a=new ArrayList<>();
         a.add(new Task("research","Riset","Cari peluang pendapatan","Catat tiga peluang jasa atau proyek digital yang realistis.",false,false));
