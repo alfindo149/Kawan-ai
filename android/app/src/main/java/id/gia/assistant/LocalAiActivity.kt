@@ -217,8 +217,21 @@ class LocalAiActivity : Activity() {
                         if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
                             error("Pemeriksaan SHA-256 gagal. Model tidak akan dipakai.")
                         }
-                        if (modelFile.exists() && !modelFile.delete()) error("Model lama tidak dapat diganti.")
-                        if (!tempFile.renameTo(modelFile)) error("Model selesai diunduh tetapi gagal disimpan.")
+                        // Keep the existing verified model until the new file is safely in place.
+                        val backupFile = File(modelFile.parentFile, "$MODEL_NAME.previous")
+                        if (backupFile.exists() && !backupFile.delete()) {
+                            error("Cadangan model sebelumnya tidak dapat dibersihkan; model lama tetap aman.")
+                        }
+                        val hadExistingModel = modelFile.exists()
+                        if (hadExistingModel && !modelFile.renameTo(backupFile)) {
+                            error("Model lama tidak dapat diamankan. Unduhan baru tidak dipasang.")
+                        }
+                        if (!tempFile.renameTo(modelFile)) {
+                            if (hadExistingModel && backupFile.exists()) backupFile.renameTo(modelFile)
+                            error("Model baru gagal disimpan. Model lama dipulihkan jika tersedia.")
+                        }
+                        // The new model has passed SHA-256 and is now in place.
+                        if (backupFile.exists()) backupFile.delete()
                     } finally {
                         connection.disconnect()
                         activeDownload = null
