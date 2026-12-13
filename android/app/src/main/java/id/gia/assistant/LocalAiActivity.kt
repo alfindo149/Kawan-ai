@@ -2,6 +2,7 @@ package id.gia.assistant
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.StatFs
@@ -47,6 +48,10 @@ class LocalAiActivity : Activity() {
     private var loadedModel: LlamaModel? = null
     private var downloadButton: Button? = null
     private var loadButton: Button? = null
+    private var backupButton: Button? = null
+    private var restoreButton: Button? = null
+    private var dataBackupButton: Button? = null
+    private var dataRestoreButton: Button? = null
     private var sendButton: Button? = null
     private var statusView: TextView? = null
     private var chatView: TextView? = null
@@ -122,6 +127,26 @@ class LocalAiActivity : Activity() {
             setOnClickListener { loadModel() }
         }
         root.addView(loadButton)
+        backupButton = Button(this).apply {
+            text = "3. Cadangkan model ke penyimpanan"
+            setOnClickListener { chooseBackupDestination() }
+        }
+        root.addView(backupButton)
+        restoreButton = Button(this).apply {
+            text = "4. Pulihkan model dari cadangan"
+            setOnClickListener { chooseBackupSource() }
+        }
+        root.addView(restoreButton)
+        dataBackupButton = Button(this).apply {
+            text = "5. Cadangkan memori & pekerjaan GIA"
+            setOnClickListener { chooseDataBackupDestination() }
+        }
+        root.addView(dataBackupButton)
+        dataRestoreButton = Button(this).apply {
+            text = "6. Pulihkan memori & pekerjaan GIA"
+            setOnClickListener { chooseDataBackupSource() }
+        }
+        root.addView(dataRestoreButton)
         chatView = TextView(this).apply {
             text = "Halo kawan! Setelah model selesai diunduh dan dimuat, kamu bisa mengobrol dengan GIA tanpa koneksi internet."
             textSize = 15f
@@ -260,6 +285,293 @@ class LocalAiActivity : Activity() {
         }
     }
 
+    private fun chooseBackupDestination() {
+        if (busy) return
+        if (!modelFile.isFile || modelFile.length() < MIN_MODEL_BYTES) {
+            Toast.makeText(this, "Model belum tersedia untuk dicadangkan.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, "GIA-Qwen-Model.gguf")
+        }
+        startActivityForResult(intent, 4101)
+    }
+
+    private fun chooseBackupSource() {
+        if (busy) return
+        if (loadedModel?.isLoaded == true) {
+            AlertDialog.Builder(this)
+                .setTitle("Pulihkan model")
+                .setMessage("Tutup dan buka kembali layar AI Lokal sebelum memulihkan model. Ini mencegah file model yang sedang dipakai tertimpa.")
+                .setPositiveButton("Mengerti", null)
+                .show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 4102)
+    }
+
+    @Deprecated("Using the Android document picker for compatibility with Android 9 and newer")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != Activity.RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            4101 -> exportModel(uri)
+            4102 -> importModel(uri)
+            4103 -> exportLocalData(uri)
+            4104 -> importLocalData(uri)
+        }
+    }
+
+    private fun exportModel(uri: android.net.Uri) {
+        if (busy) return
+        busy = true
+        setControlsEnabled(false)
+        statusView?.text = "Memeriksa model sebelum membuat cadangan..."
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val size = modelFile.length()
+                    if (size !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) error("Ukuran model tidak sesuai.")
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    modelFile.inputStream().buffered().use { input ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    val hash = digest.digest().joinToString("") {
+                        String.format(Locale.US, "%02x", it.toInt() and 0xff)
+                    }
+                    if (!hash.equals(MODEL_SHA256, ignoreCase = true)) {
+                        error("Model tidak lolos pemeriksaan SHA-256. Cadangan dibatalkan.")
+                    }
+                    contentResolver.openOutputStream(uri, "w")?.buffered()?.use { output ->
+                        modelFile.inputStream().buffered().use { input ->
+                            val buffer = ByteArray(256 * 1024)
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                        output.flush()
+                    } ?: error("Lokasi cadangan tidak dapat dibuka.")
+                }
+                statusView?.text = "Cadangan model selesai. Simpan file ini di tempat aman."
+                Toast.makeText(this@LocalAiActivity, "Cadangan model GIA berhasil dibuat.", Toast.LENGTH_LONG).show()
+            } catch (error: CancellationException) {
+                statusView?.text = "Pencadangan dibatalkan."
+                throw error
+            } catch (error: Exception) {
+                statusView?.text = "Pencadangan gagal: ${error.message ?: "kesalahan berkas"}"
+                Toast.makeText(this@LocalAiActivity, "Cadangan gagal dibuat.", Toast.LENGTH_LONG).show()
+            } finally {
+                busy = false
+                setControlsEnabled(true)
+                refreshStatus(keepActive = true)
+            }
+        }
+    }
+
+    private fun importModel(uri: android.net.Uri) {
+        if (busy) return
+        if (loadedModel?.isLoaded == true) {
+            Toast.makeText(this, "Buka ulang layar AI Lokal sebelum pemulihan.", Toast.LENGTH_LONG).show()
+            return
+        }
+        busy = true
+        setControlsEnabled(false)
+        statusView?.text = "Memulihkan dan memeriksa cadangan model..."
+        scope.launch {
+            val tempFile = File(modelFile.parentFile, "$MODEL_NAME.restore.part")
+            val previousFile = File(modelFile.parentFile, "$MODEL_NAME.restore.previous")
+            try {
+                withContext(Dispatchers.IO) {
+                    modelFile.parentFile?.mkdirs()
+                    if (StatFs(filesDir.absolutePath).availableBytes < 1_200_000_000L) {
+                        error("Ruang kosong kurang dari 1,2 GB untuk pemulihan yang aman.")
+                    }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var received = 0L
+                    val input = contentResolver.openInputStream(uri) ?: error("Cadangan tidak dapat dibuka.")
+                    input.buffered().use { source ->
+                        FileOutputStream(tempFile, false).buffered().use { output ->
+                            val buffer = ByteArray(256 * 1024)
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val count = source.read(buffer)
+                                if (count < 0) break
+                                received += count
+                                if (received > MAX_MODEL_BYTES) error("File terlalu besar, bukan model GIA yang sesuai.")
+                                digest.update(buffer, 0, count)
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
+                        }
+                    }
+                    if (received !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) error("Ukuran cadangan tidak sesuai.")
+                    val hash = digest.digest().joinToString("") {
+                        String.format(Locale.US, "%02x", it.toInt() and 0xff)
+                    }
+                    if (!hash.equals(MODEL_SHA256, ignoreCase = true)) {
+                        error("Cadangan tidak cocok atau rusak (SHA-256 tidak sesuai). Model lama tidak diubah.")
+                    }
+                    if (previousFile.exists() && !previousFile.delete()) error("File pemulihan sementara lama tidak dapat dibersihkan.")
+                    val hadModel = modelFile.exists()
+                    if (hadModel && !modelFile.renameTo(previousFile)) error("Model saat ini tidak dapat diamankan.")
+                    if (!tempFile.renameTo(modelFile)) {
+                        if (hadModel && previousFile.exists()) previousFile.renameTo(modelFile)
+                        error("Pemulihan gagal. Model lama dipulihkan jika tersedia.")
+                    }
+                    if (previousFile.exists()) previousFile.delete()
+                }
+                statusView?.text = "Model berhasil dipulihkan dan lolos pemeriksaan integritas. Muat model untuk mulai."
+                Toast.makeText(this@LocalAiActivity, "Model Qwen berhasil dipulihkan.", Toast.LENGTH_LONG).show()
+            } catch (error: CancellationException) {
+                tempFile.delete()
+                statusView?.text = "Pemulihan dibatalkan."
+                throw error
+            } catch (error: Exception) {
+                tempFile.delete()
+                statusView?.text = "Pemulihan gagal: ${error.message ?: "kesalahan berkas"}"
+                Toast.makeText(this@LocalAiActivity, "Model lama tetap dipertahankan jika tersedia.", Toast.LENGTH_LONG).show()
+            } finally {
+                busy = false
+                setControlsEnabled(true)
+                refreshStatus()
+            }
+        }
+    }
+
+    private val dataBackupKeys = mapOf(
+        "gia_autonomy_local" to listOf(
+            "plan_day", "plan_tasks", "research_reports_v1", "research_last_run",
+            "research_last_status", "research_ai_summary", "research_ai_status",
+            "research_ai_summary_at"
+        ),
+        "gia_control_local" to listOf("work_items", "research_notes")
+    )
+
+    private fun chooseDataBackupDestination() {
+        if (busy) return
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "GIA-Memory-Backup.json")
+        }
+        startActivityForResult(intent, 4103)
+    }
+
+    private fun chooseDataBackupSource() {
+        if (busy) return
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 4104)
+    }
+
+    private fun exportLocalData(uri: android.net.Uri) {
+        if (busy) return
+        busy = true
+        setControlsEnabled(false)
+        scope.launch {
+            try {
+                val backup = withContext(Dispatchers.IO) {
+                    val root = org.json.JSONObject()
+                    root.put("format", "gia-local-data-backup-v1")
+                    root.put("package", packageName)
+                    root.put("createdAt", System.currentTimeMillis())
+                    val prefsObject = org.json.JSONObject()
+                    for ((prefName, keys) in dataBackupKeys) {
+                        val prefs = getSharedPreferences(prefName, MODE_PRIVATE)
+                        val values = org.json.JSONObject()
+                        for (key in keys) {
+                            val value = prefs.all[key]
+                            if (value is String || value is Boolean || value is Int || value is Long || value is Float) {
+                                values.put(key, value)
+                            }
+                        }
+                        prefsObject.put(prefName, values)
+                    }
+                    root.put("preferences", prefsObject)
+                    root.toString(2)
+                }
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(backup)
+                    } ?: error("Lokasi cadangan tidak dapat dibuka.")
+                }
+                statusView?.text = "Cadangan memori dan pekerjaan GIA selesai."
+                Toast.makeText(this@LocalAiActivity, "Data GIA berhasil dicadangkan.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                statusView?.text = "Cadangan data gagal: ${error.message ?: "kesalahan berkas"}"
+            } finally {
+                busy = false
+                setControlsEnabled(true)
+            }
+        }
+    }
+
+    private fun importLocalData(uri: android.net.Uri) {
+        if (busy) return
+        busy = true
+        setControlsEnabled(false)
+        scope.launch {
+            try {
+                val root = withContext(Dispatchers.IO) {
+                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("File cadangan tidak dapat dibuka.")
+                    if (raw.length > 2_000_000) error("File cadangan terlalu besar.")
+                    org.json.JSONObject(raw)
+                }
+                if (root.optString("format") != "gia-local-data-backup-v1") error("Format cadangan GIA tidak dikenali.")
+                if (root.optString("package") != packageName) error("Cadangan berasal dari aplikasi yang berbeda.")
+                val prefsObject = root.optJSONObject("preferences") ?: error("Data cadangan tidak lengkap.")
+                withContext(Dispatchers.IO) {
+                    for ((prefName, keys) in dataBackupKeys) {
+                        val values = prefsObject.optJSONObject(prefName) ?: continue
+                        val editor = getSharedPreferences(prefName, MODE_PRIVATE).edit()
+                        for (key in keys) {
+                            if (!values.has(key)) continue
+                            val value = values.get(key)
+                            when (value) {
+                                is String -> editor.putString(key, value)
+                                is Boolean -> editor.putBoolean(key, value)
+                                is Int -> editor.putInt(key, value)
+                                is Long -> editor.putLong(key, value)
+                                is Double -> editor.putFloat(key, value.toFloat())
+                                else -> error("Tipe data cadangan tidak valid: $key")
+                            }
+                        }
+                        if (!editor.commit()) error("Data $prefName gagal dipulihkan.")
+                    }
+                }
+                statusView?.text = "Memori dan pekerjaan GIA berhasil dipulihkan. Buka ulang Pusat Kendali untuk menyegarkan tampilan."
+                Toast.makeText(this@LocalAiActivity, "Data GIA berhasil dipulihkan.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                statusView?.text = "Pemulihan data gagal: ${error.message ?: "cadangan tidak valid"}"
+            } finally {
+                busy = false
+                setControlsEnabled(true)
+            }
+        }
+    }
+
+
     private fun loadModel() {
         if (busy || loadedModel != null) return
         if (!hasModelFile()) {
@@ -353,6 +665,10 @@ class LocalAiActivity : Activity() {
     private fun setControlsEnabled(enabled: Boolean) {
         downloadButton?.isEnabled = enabled && loadedModel == null && !hasModelFile()
         loadButton?.isEnabled = enabled && hasModelFile() && loadedModel == null
+        backupButton?.isEnabled = enabled && hasModelFile()
+        restoreButton?.isEnabled = enabled && loadedModel == null
+        dataBackupButton?.isEnabled = enabled
+        dataRestoreButton?.isEnabled = enabled
         sendButton?.isEnabled = enabled && loadedModel?.isLoaded == true
     }
 
@@ -361,6 +677,10 @@ class LocalAiActivity : Activity() {
             if (!keepActive) statusView?.text = "AI lokal siap digunakan secara offline."
             loadButton?.isEnabled = false
             downloadButton?.isEnabled = false
+            backupButton?.isEnabled = hasModelFile()
+            restoreButton?.isEnabled = false
+            dataBackupButton?.isEnabled = true
+            dataRestoreButton?.isEnabled = true
         } else {
             val present = hasModelFile()
             if (!keepActive) statusView?.text = if (present) {
@@ -369,7 +689,11 @@ class LocalAiActivity : Activity() {
                 "Model belum ada. Unduh sekitar 986 MB melalui Wi-Fi."
             }
             loadButton?.isEnabled = present && !busy
-            downloadButton?.isEnabled = !busy
+            downloadButton?.isEnabled = !busy && !present
+            backupButton?.isEnabled = present && !busy
+            restoreButton?.isEnabled = !busy
+            dataBackupButton?.isEnabled = !busy
+            dataRestoreButton?.isEnabled = !busy
         }
         sendButton?.isEnabled = loadedModel?.isLoaded == true && !busy
     }
