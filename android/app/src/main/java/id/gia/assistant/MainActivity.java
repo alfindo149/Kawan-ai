@@ -1,10 +1,13 @@
 package id.gia.assistant;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -65,7 +68,16 @@ public class MainActivity extends Activity {
         );
         aiParams.setMargins(dp(12), dp(12), dp(16), dp(18));
         root.addView(localAi, aiParams);
-        localAi.setOnClickListener(v -> startActivity(new Intent(this, LocalAiActivity.class)));
+        localAi.setOnClickListener(v -> {
+            Intent intent = new Intent(this, LocalAiActivity.class);
+            intent.putExtra("research_context", getSharedPreferences("gia_autonomy_local", MODE_PRIVATE).getString("research_reports_v1", "[]"));
+            startActivity(intent);
+        });
+
+        GiaResearchScheduler.ensureScheduled(this);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+        }
 
         setContentView(root);
         webView.loadUrl("file:///android_asset/index.html");
