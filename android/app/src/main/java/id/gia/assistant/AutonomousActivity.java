@@ -24,6 +24,7 @@ public class AutonomousActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new GiaControlBridge(this), "GIAControl");
+        webView.addJavascriptInterface(new GiaAutonomyEngine(this), "GIA");
         setContentView(webView, new ViewGroup.LayoutParams(-1, -1));
         webView.loadUrl("file:///android_asset/autonomous.html");
     }

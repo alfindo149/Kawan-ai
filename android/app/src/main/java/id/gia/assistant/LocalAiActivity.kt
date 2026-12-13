@@ -47,6 +47,9 @@ class LocalAiActivity : Activity() {
     private var downloadButton: Button? = null
     private var loadButton: Button? = null
     private var sendButton: Button? = null
+    private var saveTaskButton: Button? = null
+    private var lastResponseText: String = ""
+    private val controlBridge by lazy { GiaControlBridge(this) }
     private var statusView: TextView? = null
     private var chatView: TextView? = null
     private var inputView: EditText? = null
@@ -120,6 +123,23 @@ class LocalAiActivity : Activity() {
             setOnClickListener { sendMessage() }
         }
         root.addView(sendButton)
+        saveTaskButton = Button(this).apply {
+            text = "Simpan jawaban sebagai tugas"
+            isEnabled = false
+            setOnClickListener {
+                val detail = lastResponseText.trim()
+                if (detail.isNotEmpty()) {
+                    val id = controlBridge.addWorkItem("Rencana dari GIA", detail, true)
+                    if (id.isNotEmpty()) {
+                        statusView?.text = "Rencana disimpan ke Pusat Kendali dan menunggu persetujuan."
+                        Toast.makeText(this@LocalAiActivity, "Rencana masuk ke Pusat Kendali.", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this@LocalAiActivity, "Rencana gagal disimpan.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        root.addView(saveTaskButton)
         setContentView(root)
     }
 
@@ -278,6 +298,7 @@ class LocalAiActivity : Activity() {
                 }
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
                 if (history.length > 1800) history.delete(0, history.length - 1400)
+                lastResponseText = result.text
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
             } catch (error: Exception) {
@@ -294,6 +315,7 @@ class LocalAiActivity : Activity() {
         downloadButton?.isEnabled = enabled && loadedModel == null
         loadButton?.isEnabled = enabled && modelFile.isFile && loadedModel == null
         sendButton?.isEnabled = enabled && loadedModel?.isLoaded == true
+        saveTaskButton?.isEnabled = enabled && lastResponseText.isNotBlank()
     }
 
     private fun refreshStatus(keepActive: Boolean = false) {
