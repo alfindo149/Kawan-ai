@@ -59,6 +59,8 @@ jobs:
           test -f android/app/src/main/java/id/gia/assistant/GiaResearchScheduler.java
           test -f android/app/src/main/java/id/gia/assistant/GiaLocalAnalysisWorker.kt
           test -f android/app/src/main/java/id/gia/assistant/GiaLocalAnalysisScheduler.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaCryptoMarketWorker.java
+          test -f android/app/src/main/java/id/gia/assistant/GiaCryptoMarketScheduler.java
       - name: Build debug APK
         working-directory: android
         run: sh ./gradlew --no-daemon assembleDebug
