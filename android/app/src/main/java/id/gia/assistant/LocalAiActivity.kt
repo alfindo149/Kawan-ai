@@ -302,17 +302,25 @@ class LocalAiActivity : Activity() {
         setControlsEnabled(false)
         scope.launch {
             try {
-                val prompt = history.toString() + "\nUser: " + question
+                // Keep only a compact recent context so prompt processing stays light on older phones.
+                val recentHistory = history.toString().takeLast(700)
+                val prompt = if (recentHistory.isEmpty()) {
+                    "User: " + question
+                } else {
+                    recentHistory + "\nUser: " + question
+                }
+                // Short questions get a smaller generation budget to reduce total waiting time.
+                val responseBudget = if (question.length < 120) 64 else 112
                 val result = withContext(Dispatchers.Default) {
                     Llama.complete(
                         activeModel,
                         prompt = prompt,
-                        systemPrompt = "Namamu GIA. Jawab dalam bahasa Indonesia dengan ramah, jelas, dan langsung ke inti. Utamakan jawaban singkat 2-5 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Untuk uang atau kripto, jelaskan risiko dan jangan menjanjikan keuntungan.",
-                        maxTokens = 96
+                        systemPrompt = "Namamu GIA. Jawab bahasa Indonesia, ramah, jelas, langsung ke inti. Pertanyaan sederhana cukup 1-3 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Untuk uang atau kripto, jelaskan risiko dan jangan menjanjikan keuntungan.",
+                        maxTokens = responseBudget
                     )
                 }
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
-                if (history.length > 1800) history.delete(0, history.length - 1400)
+                if (history.length > 1000) history.delete(0, history.length - 800)
                 lastResponseText = result.text
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
