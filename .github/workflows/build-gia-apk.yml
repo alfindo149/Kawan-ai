@@ -11,6 +11,7 @@ on:
       - main
       - gia-local-transition
       - gia-local-ai-integration
+      - gia-control-integration
     paths:
       - 'android/**'
       - '.github/workflows/build-gia-apk.yml'
