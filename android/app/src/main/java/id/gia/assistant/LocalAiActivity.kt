@@ -308,12 +308,27 @@ class LocalAiActivity : Activity() {
         val notes = try {
             org.json.JSONArray(controlPrefs.getString("research_notes", "[]"))
         } catch (_: Exception) { org.json.JSONArray() }
+        val analysisSummary = researchPrefs.getString("research_ai_summary", "").orEmpty()
+        if (analysisSummary.isNotBlank()) {
+            out.append("RINGKASAN ANALISIS AI LOKAL TERAKHIR (hasil model, perlu verifikasi):\\n")
+                .append(analysisSummary.take(900)).append("\\n")
+        }
         out.append("CATATAN RISET YANG DISIMPAN PENGGUNA:\\n")
         for (i in maxOf(0, notes.length() - 4) until notes.length()) {
             val item = notes.optJSONObject(i) ?: continue
             out.append("- ").append(item.optString("title"))
                 .append(" [").append(item.optString("category")).append("]: ")
                 .append(item.optString("summary")).append("\\n")
+        }
+        val dailyPlan = try {
+            org.json.JSONArray(researchPrefs.getString("plan_tasks", "[]"))
+        } catch (_: Exception) { org.json.JSONArray() }
+        out.append("RENCANA HARIAN GIA:\\n")
+        for (i in maxOf(0, dailyPlan.length() - 4) until dailyPlan.length()) {
+            val item = dailyPlan.optJSONObject(i) ?: continue
+            out.append("- ").append(item.optString("title"))
+                .append(" (").append(if (item.optBoolean("completed", false)) "selesai" else "belum selesai").append("): ")
+                .append(item.optString("detail")).append("\\n")
         }
         val work = try {
             org.json.JSONArray(controlPrefs.getString("work_items", "[]"))
