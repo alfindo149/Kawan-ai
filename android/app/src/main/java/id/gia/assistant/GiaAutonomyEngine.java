@@ -85,6 +85,25 @@ public final class GiaAutonomyEngine {
         return done+" dari "+tasks.size()+" tugas selesai";
     }
 
+    /** Whitelisted JSON storage shared with the local WebView dashboard and backup. */
+    @JavascriptInterface
+    public synchronized String getDashboardData(String key) {
+        if (!"finance".equals(key) && !"notes".equals(key) && !"tasks".equals(key)) return "";
+        return prefs.getString("dashboard_" + key + "_v1", "");
+    }
+
+    @JavascriptInterface
+    public synchronized boolean setDashboardData(String key, String json) {
+        if (!"finance".equals(key) && !"notes".equals(key) && !"tasks".equals(key)) return false;
+        if (json == null || json.length() > 1_000_000) return false;
+        try {
+            new JSONArray(json);
+            return prefs.edit().putString("dashboard_" + key + "_v1", json).commit();
+        } catch (JSONException invalid) {
+            return false;
+        }
+    }
+
     @JavascriptInterface
     public synchronized String getResearchReportJson() {
         return prefs.getString("research_reports_v1", "[]");
