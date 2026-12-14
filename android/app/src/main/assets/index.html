@@ -15,25 +15,36 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);
+function readDashboardData(name,key,fallback){
+ try{if(window.GIA&&GIA.getDashboardData){const raw=GIA.getDashboardData(name);if(raw)return JSON.parse(raw);}}catch(e){}
+ try{const raw=localStorage.getItem(key);if(raw!==null)return JSON.parse(raw);}catch(e){}
+ return fallback;
+}
+function writeDashboardData(name,key,value){
+ const raw=JSON.stringify(value);
+ try{if(window.GIA&&GIA.setDashboardData)GIA.setDashboardData(name,raw);}catch(e){}
+ try{localStorage.setItem(key,raw);}catch(e){}
+}
 function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
  function loadTasks(){
  try{if(window.GIA&&typeof GIA.getDailyPlanJson==="function")return JSON.parse(GIA.getDailyPlanJson());}catch(e){}
  const key="gia_fallback_tasks_v1",day=localDay();
+ try{const saved=readDashboardData("tasks",key,null);if(Array.isArray(saved)&&saved.length)return saved;}catch(e){}
  try{let v=JSON.parse(localStorage.getItem(key)||"null");if(v&&v.day===day)return v.tasks;}catch(e){}
  const tasks=[{id:"research",title:"Cari peluang pendapatan",detail:"Catat tiga peluang jasa atau proyek digital yang realistis.",completed:false},{id:"digital",title:"Siapkan satu contoh produk",detail:"Buat contoh konten, desain, atau penawaran jasa.",completed:false},{id:"prospect",title:"Susun daftar calon pelanggan",detail:"Siapkan daftar calon pelanggan dan draf pesan. Jangan kirim otomatis.",completed:false},{id:"crypto",title:"Amati pasar tanpa transaksi",detail:"Catat tren dan risiko. Bukan sinyal beli/jual.",completed:false},{id:"finance",title:"Perbarui catatan keuangan",detail:"Catat pemasukan dan biaya yang benar-benar terjadi.",completed:false}];
  localStorage.setItem(key,JSON.stringify({day,tasks}));return tasks;
 }
 let tasks=loadTasks();
-function persistTasks(){try{localStorage.setItem("gia_fallback_tasks_v1",JSON.stringify({day:localDay(),tasks}));}catch(e){}}
+function persistTasks(){writeDashboardData("tasks","gia_fallback_tasks_v1",tasks);}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function renderTasks(){const done=tasks.filter(t=>t.completed).length;$("tasks").innerHTML=tasks.map(t=>'<label class="task '+(t.completed?'done':'')+'"><input type="checkbox" '+(t.completed?'checked':'')+' onchange="toggleTask(\''+t.id+'\',this.checked)"><span><strong>'+esc(t.title)+'</strong><small>'+esc(t.detail)+'</small></span></label>').join("");$("progressText").textContent=done+"/"+tasks.length+" selesai";$("progress").style.width=(done/tasks.length*100)+"%";let s=done+" dari "+tasks.length+" tugas harian selesai";try{if(window.GIA&&GIA.getStatusSummary)s=GIA.getStatusSummary();}catch(e){}$("summary").textContent=s;}
 function toggleTask(id,v){let t=tasks.find(x=>x.id===id);if(t)t.completed=v;try{if(window.GIA&&GIA.setCompleted)GIA.setCompleted(id,v);else persistTasks();}catch(e){persistTasks()}renderTasks();}
 function money(n){return "Rp"+Number(n||0).toLocaleString("id-ID");}
-function getFinance(){try{return JSON.parse(localStorage.getItem("gia_finance_v1")||"[]")}catch(e){return[]}}
+function getFinance(){const value=readDashboardData("finance","gia_finance_v1",[]);return Array.isArray(value)?value:[]}
 function renderFinance(){let a=getFinance(),inc=a.filter(x=>x.kind==="in").reduce((s,x)=>s+x.amount,0),out=a.filter(x=>x.kind==="out").reduce((s,x)=>s+x.amount,0);$("income").textContent=money(inc);$("expense").textContent=money(out);$("financeLog").innerHTML=a.slice(-5).reverse().map(x=>(x.kind==="in"?"+ ":"− ")+money(x.amount)+" — "+esc(x.memo)).join("<br>")||"Belum ada catatan transaksi.";}
-function addFinance(){let amount=Number($("amount").value),memo=$("memo").value.trim();if(!Number.isFinite(amount)||amount<=0){alert("Masukkan jumlah yang benar.");return;}let a=getFinance();a.push({amount,kind:$("kind").value,memo:memo||"Tanpa keterangan",at:new Date().toISOString()});localStorage.setItem("gia_finance_v1",JSON.stringify(a));$("amount").value="";$("memo").value="";renderFinance();}
-function saveNote(){let value=$("note").value.trim();if(!value)return;let a=[];try{a=JSON.parse(localStorage.getItem("gia_notes_v1")||"[]")}catch(e){}a.push({value,at:new Date().toLocaleString("id-ID")});localStorage.setItem("gia_notes_v1",JSON.stringify(a));$("note").value="";renderNotes();}
-function renderNotes(){let a=[];try{a=JSON.parse(localStorage.getItem("gia_notes_v1")||"[]")}catch(e){}$("notes").innerHTML=a.slice(-8).reverse().map(x=>"• "+esc(x.at)+" — "+esc(x.value)).join("<br>")||"Belum ada catatan riset.";}
+function addFinance(){let amount=Number($("amount").value),memo=$("memo").value.trim();if(!Number.isFinite(amount)||amount<=0){alert("Masukkan jumlah yang benar.");return;}let a=getFinance();a.push({amount,kind:$("kind").value,memo:memo||"Tanpa keterangan",at:new Date().toISOString()});writeDashboardData("finance","gia_finance_v1",a);$("amount").value="";$("memo").value="";renderFinance();}
+function saveNote(){let value=$("note").value.trim();if(!value)return;let a=readDashboardData("notes","gia_notes_v1",[]);if(!Array.isArray(a))a=[];a.push({value,at:new Date().toLocaleString("id-ID")});writeDashboardData("notes","gia_notes_v1",a);$("note").value="";renderNotes();}
+function renderNotes(){let a=readDashboardData("notes","gia_notes_v1",[]);if(!Array.isArray(a))a=[];$("notes").innerHTML=a.slice(-8).reverse().map(x=>"• "+esc(x.at)+" — "+esc(x.value)).join("<br>")||"Belum ada catatan riset.";}
 function safeLink(url){return /^https:\/\//i.test(String(url||""))?esc(url):"#";}
 function refreshResearch(){try{let status=JSON.parse(GIA.getResearchStatusJson());$("researchLast").textContent="Pembaruan terakhir: "+status.lastRun+" • "+status.status;$("researchAiSummary").textContent=(status.aiStatus||"Analisis lokal menunggu.")+(status.aiSummary?"\n\n"+status.aiSummary:"");let items=JSON.parse(GIA.getResearchReportJson()||"[]");$("researchBadge").textContent=items.length+" artikel";$("researchReports").innerHTML=items.slice(-12).reverse().map(x=>'<div style="padding:9px 0;border-bottom:1px solid var(--line)"><strong>'+esc(x.title)+'</strong><br><small>'+esc(x.source||"Sumber tidak diketahui")+' • '+esc(x.published||x.savedAt||"Tanggal tidak tersedia")+'</small><br><a href="'+safeLink(x.link)+'" target="_blank" rel="noopener" style="color:#8bc9f5">Buka sumber</a></div>').join("")||"Belum ada laporan. Tekan Riset sekarang saat internet tersedia.";}catch(e){$("researchStatus").textContent="Mesin riset belum siap: "+e.message;}}
 function runResearch(){try{GIA.runResearchNow();$("researchBadge").textContent="Dijadwalkan";$("researchStatus").textContent="Riset dimasukkan ke antrean. Pastikan internet tersedia; hasil akan muncul setelah selesai.";}catch(e){$("researchStatus").textContent="Tidak dapat menjalankan riset: "+e.message;}}
