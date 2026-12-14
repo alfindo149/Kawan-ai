@@ -459,7 +459,8 @@ class LocalAiActivity : Activity() {
         "gia_autonomy_local" to listOf(
             "plan_day", "plan_tasks", "research_reports_v1", "research_last_run",
             "research_last_status", "research_ai_summary", "research_ai_status",
-            "research_ai_summary_at"
+            "research_ai_summary_at", "dashboard_finance_v1",
+            "dashboard_notes_v1", "dashboard_tasks_v1"
         ),
         "gia_control_local" to listOf("work_items", "research_notes")
     )
@@ -539,7 +540,7 @@ class LocalAiActivity : Activity() {
                     org.json.JSONObject(raw)
                 }
                 if (root.optString("format") != "gia-local-data-backup-v1") error("Format cadangan GIA tidak dikenali.")
-                if (root.optString("package") != packageName) error("Cadangan berasal dari aplikasi yang berbeda.")
+                if (root.optString("package") !in setOf(packageName, "id.gia.assistant")) error("Cadangan berasal dari aplikasi yang tidak dikenal.")
                 val prefsObject = root.optJSONObject("preferences") ?: error("Data cadangan tidak lengkap.")
                 withContext(Dispatchers.IO) {
                     for ((prefName, keys) in dataBackupKeys) {
