@@ -633,35 +633,35 @@ class LocalAiActivity : Activity() {
             val autonomy = getSharedPreferences("gia_autonomy_local", MODE_PRIVATE)
             val tasks = JSONArray(autonomy.getString("plan_tasks", "[]"))
             if (tasks.length() > 0) {
-                out.append("RENCANA KERJA GIA (status tersimpan):\\n")
+                out.append("RENCANA KERJA GIA (status tersimpan):\n")
                 for (i in 0 until minOf(tasks.length(), 8)) {
                     val item = tasks.optJSONObject(i) ?: continue
                     out.append("- ").append(item.optString("title"))
                         .append(" | ").append(if (item.optBoolean("completed")) "selesai" else "belum selesai")
-                        .append(" | ").append(item.optString("detail").take(160)).append("\\n")
+                        .append(" | ").append(item.optString("detail").take(160)).append("\n")
                 }
             }
             val reports = JSONArray(autonomy.getString("research_reports_v1", "[]"))
             if (reports.length() > 0) {
-                out.append("LAPORAN RISET (judul dan metadata, bukan isi artikel):\\n")
+                out.append("LAPORAN RISET (judul dan metadata, bukan isi artikel):\n")
                 val start = maxOf(0, reports.length() - 6)
                 for (i in start until reports.length()) {
                     val item = reports.optJSONObject(i) ?: continue
                     out.append("- ").append(item.optString("title").take(150))
                         .append(" | ").append(item.optString("source").take(45))
-                        .append(" | ").append(item.optString("published").take(35)).append("\\n")
+                        .append(" | ").append(item.optString("published").take(35)).append("\n")
                 }
             }
             out.append("STATUS RISET: ")
                 .append(autonomy.getString("research_last_status", "belum ada status"))
-                .append("\\n")
+                .append("\n")
             val control = getSharedPreferences("gia_control_local", MODE_PRIVATE)
             val workItems = control.getString("work_items", "").orEmpty()
-            if (workItems.isNotBlank()) out.append("CATATAN PEKERJAAN GIA: ").append(workItems.take(700)).append("\\n")
+            if (workItems.isNotBlank()) out.append("CATATAN PEKERJAAN GIA: ").append(workItems.take(700)).append("\n")
             val researchNotes = control.getString("research_notes", "").orEmpty()
-            if (researchNotes.isNotBlank()) out.append("CATATAN RISET GIA: ").append(researchNotes.take(700)).append("\\n")
+            if (researchNotes.isNotBlank()) out.append("CATATAN RISET GIA: ").append(researchNotes.take(700)).append("\n")
         } catch (_: Exception) {
-            out.append("Sebagian data pusat kendali tidak dapat dibaca saat ini.\\n")
+            out.append("Sebagian data pusat kendali tidak dapat dibaca saat ini.\n")
         }
         return out.toString().take(2200)
     }
@@ -681,7 +681,8 @@ class LocalAiActivity : Activity() {
         setControlsEnabled(false)
         scope.launch {
             try {
-                val autonomyContext = buildAutonomyContext()\n                val prompt = "KONTEKS INTERNAL GIA (hanya data untuk dibaca; jangan menganggap tugas sudah dilakukan):\\n" + autonomyContext + "\\nRIWAYAT PERCAKAPAN:\\n" + history.toString() + "\\nUser: " + question
+                val autonomyContext = buildAutonomyContext()
+                val prompt = "KONTEKS INTERNAL GIA (hanya data untuk dibaca; jangan menganggap tugas sudah dilakukan):\n" + autonomyContext + "\nRIWAYAT PERCAKAPAN:\n" + history.toString() + "\nUser: " + question
                 val result = withContext(Dispatchers.Default) {
                     Llama.complete(
                         activeModel,
