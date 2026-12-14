@@ -37,7 +37,19 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setLoadsImagesAutomatically(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) return true;
+                if (url.startsWith("file:///android_asset/")) return false;
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+                    } catch (Exception ignored) {}
+                    return true;
+                }
+                return true;
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new GiaAutonomyEngine(this), "GIA");
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
