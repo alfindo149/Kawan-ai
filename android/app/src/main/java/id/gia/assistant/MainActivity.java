@@ -43,29 +43,16 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new GiaBackupBridge(this), "GIABackup");
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        Button control = new Button(this);
-        control.setText("PUSAT KENDALI");
-        control.setAllCaps(false);
-        control.setTextColor(Color.WHITE);
-        control.setTextSize(11f);
-        control.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(39, 111, 105)));
-        control.setElevation(dp(8));
-        FrameLayout.LayoutParams controlParams = new FrameLayout.LayoutParams(
-            -2, -2, Gravity.BOTTOM | Gravity.START
-        );
-        controlParams.setMargins(dp(12), dp(12), dp(12), dp(18));
-        root.addView(control, controlParams);
-        control.setOnClickListener(v -> startActivity(new Intent(this, AutonomousActivity.class)));
 
         Button localAi = new Button(this);
-        localAi.setText("AI LOKAL");
+        localAi.setText("BUKA GIA TERPADU");
         localAi.setAllCaps(false);
         localAi.setTextColor(Color.WHITE);
         localAi.setTextSize(11f);
         localAi.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(39, 111, 151)));
         localAi.setElevation(dp(8));
         FrameLayout.LayoutParams aiParams = new FrameLayout.LayoutParams(
-            -2, -2, Gravity.BOTTOM | Gravity.END
+            -2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
         );
         aiParams.setMargins(dp(12), dp(12), dp(16), dp(18));
         root.addView(localAi, aiParams);
