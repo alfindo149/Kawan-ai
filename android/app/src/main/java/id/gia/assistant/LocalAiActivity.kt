@@ -452,6 +452,23 @@ class LocalAiActivity : Activity() {
     }
 
     @JavascriptInterface
+    fun askGia(prompt: String?): Boolean {
+        val question = (prompt ?: "").trim().take(2500)
+        if (question.isEmpty()) return false
+        runOnUiThread {
+            inputView?.setText(question)
+            inputView?.setSelection(question.length)
+            if (loadedModel?.isLoaded == true && !busy) {
+                sendMessage()
+            } else {
+                statusView?.text = "Brief kreatif sudah masuk ke kolom chat. Muat model lokal lalu tekan Kirim pesan."
+                Toast.makeText(this, "Brief sudah dikirim ke kolom percakapan GIA.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        return true
+    }
+
+    @JavascriptInterface
     fun updateWorkspaceContext(json: String?) {
         workspaceContext = (json ?: "{}").take(3000)
     }
