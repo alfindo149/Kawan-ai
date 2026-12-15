@@ -12,6 +12,7 @@ on:
       - gia-local-transition
       - gia-local-ai-integration
       - gia-control-integration
+      - gia-phone-stability
     paths:
       - 'android/**'
       - '.github/workflows/build-gia-apk.yml'
