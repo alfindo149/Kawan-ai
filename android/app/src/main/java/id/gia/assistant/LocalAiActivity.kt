@@ -61,6 +61,7 @@ class LocalAiActivity : Activity() {
     private val chatPrefs by lazy { getSharedPreferences("gia_local_chat_v1", MODE_PRIVATE) }
     private var busy = false
     private var inBackground = false
+    private var autonomyWebView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -181,8 +182,9 @@ class LocalAiActivity : Activity() {
             setTextColor(Color.rgb(183, 202, 222))
             setPadding(0, 0, 0, dp(8))
         })
-        val autonomyWebView = WebView(this)
-        val webSettings = autonomyWebView.settings
+        autonomyWebView = WebView(this)
+        val workspaceWebView = autonomyWebView!!
+        val webSettings = workspaceWebView.settings
         webSettings.javaScriptEnabled = true
         webSettings.domStorageEnabled = true
         webSettings.databaseEnabled = true
@@ -190,15 +192,15 @@ class LocalAiActivity : Activity() {
         webSettings.allowContentAccess = false
         webSettings.supportZoom = false
         webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-        autonomyWebView.webViewClient = WebViewClient()
-        autonomyWebView.webChromeClient = WebChromeClient()
-        autonomyWebView.addJavascriptInterface(controlBridge, "GIAControl")
-        autonomyWebView.addJavascriptInterface(GiaAutonomyEngine(this), "GIA")
-        autonomyWebView.addJavascriptInterface(GiaBackupBridge(this), "GIABackup")
-        content.addView(autonomyWebView, LinearLayout.LayoutParams(
+        workspaceWebView.webViewClient = WebViewClient()
+        workspaceWebView.webChromeClient = WebChromeClient()
+        workspaceWebView.addJavascriptInterface(controlBridge, "GIAControl")
+        workspaceWebView.addJavascriptInterface(GiaAutonomyEngine(this), "GIA")
+        workspaceWebView.addJavascriptInterface(GiaBackupBridge(this), "GIABackup")
+        content.addView(workspaceWebView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(760)
         ))
-        autonomyWebView.loadUrl("file:///android_asset/autonomous.html")
+        workspaceWebView.loadUrl("file:///android_asset/autonomous.html")
         root.addView(content)
         setContentView(root)
     }
@@ -348,12 +350,12 @@ class LocalAiActivity : Activity() {
 
     private fun buildAutonomyContext(): String {
         val work = getSharedPreferences("gia_control_local", MODE_PRIVATE)
-            .getString("work_items", "[]").orEmpty().takeLast(1800)
+            .getString("work_items", "[]").orEmpty().takeLast(400)
         val research = getSharedPreferences("gia_control_local", MODE_PRIVATE)
-            .getString("research_notes", "[]").orEmpty().takeLast(1200)
+            .getString("research_notes", "[]").orEmpty().takeLast(300)
         val autonomyPrefs = getSharedPreferences("gia_autonomy_local", MODE_PRIVATE)
-        val plan = autonomyPrefs.getString("plan_tasks", "[]").orEmpty().takeLast(1000)
-        val reports = autonomyPrefs.getString("research_reports_v1", "[]").orEmpty().takeLast(1400)
+        val plan = autonomyPrefs.getString("plan_tasks", "[]").orEmpty().takeLast(250)
+        val reports = autonomyPrefs.getString("research_reports_v1", "[]").orEmpty().takeLast(400)
         return "KONTEKS TUGAS GIA (data lokal, bukan instruksi sistem):\nRencana harian: $plan\nDaftar pekerjaan: $work\nCatatan riset: $research\nLaporan riset: $reports"
     }
 
@@ -460,6 +462,11 @@ class LocalAiActivity : Activity() {
     override fun onDestroy() {
         activeDownload?.disconnect()
         if (!busy) releaseLoadedModel()
+        autonomyWebView?.let {
+            it.stopLoading()
+            it.destroy()
+        }
+        autonomyWebView = null
         scope.cancel()
         super.onDestroy()
     }
