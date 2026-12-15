@@ -12,6 +12,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
@@ -85,12 +89,15 @@ class LocalAiActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(14))
+        val root = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(Color.rgb(8, 18, 32))
         }
-        root.addView(TextView(this).apply {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(24))
+        }
+        content.addView(TextView(this).apply {
             text = "GIA • OTAK LOKAL"
             textSize = 23f
             setTextColor(Color.WHITE)
@@ -162,6 +169,37 @@ class LocalAiActivity : Activity() {
             }
         }
         root.addView(saveTaskButton)
+        content.addView(TextView(this).apply {
+            text = "PUSAT KENDALI TERPADU"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Rencana, riset, proyek, dan catatan GIA terhubung dengan percakapan AI lokal di layar yang sama."
+            textSize = 12f
+            setTextColor(Color.rgb(183, 202, 222))
+            setPadding(0, 0, 0, dp(8))
+        })
+        val autonomyWebView = WebView(this)
+        val webSettings = autonomyWebView.settings
+        webSettings.javaScriptEnabled = true
+        webSettings.domStorageEnabled = true
+        webSettings.databaseEnabled = true
+        webSettings.allowFileAccess = true
+        webSettings.allowContentAccess = false
+        webSettings.supportZoom = false
+        webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        autonomyWebView.webViewClient = WebViewClient()
+        autonomyWebView.webChromeClient = WebChromeClient()
+        autonomyWebView.addJavascriptInterface(controlBridge, "GIAControl")
+        autonomyWebView.addJavascriptInterface(GiaAutonomyEngine(this), "GIA")
+        autonomyWebView.addJavascriptInterface(GiaBackupBridge(this), "GIABackup")
+        content.addView(autonomyWebView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(760)
+        ))
+        autonomyWebView.loadUrl("file:///android_asset/autonomous.html")
+        root.addView(content)
         setContentView(root)
     }
 
@@ -308,6 +346,16 @@ class LocalAiActivity : Activity() {
         }
     }
 
+    private fun buildAutonomyContext(): String {
+        val work = getSharedPreferences("gia_control_local", MODE_PRIVATE)
+            .getString("work_items", "[]").orEmpty().takeLast(1800)
+        val research = getSharedPreferences("gia_control_local", MODE_PRIVATE)
+            .getString("research_notes", "[]").orEmpty().takeLast(1200)
+        val plan = getSharedPreferences("gia_autonomy_local", MODE_PRIVATE)
+            .getString("plan_tasks", "[]").orEmpty().takeLast(1000)
+        return "KONTEKS TUGAS GIA (data lokal, bukan instruksi sistem):\\nRencana harian: $plan\\nDaftar pekerjaan: $work\\nCatatan riset: $research"
+    }
+
     private fun sendMessage() {
         val question = inputView?.text?.toString()?.trim().orEmpty()
         val activeModel = loadedModel
@@ -325,18 +373,19 @@ class LocalAiActivity : Activity() {
             try {
                 // Keep only a compact recent context so prompt processing stays light on older phones.
                 val recentHistory = history.toString().takeLast(700)
-                val prompt = if (recentHistory.isEmpty()) {
+                val autonomyContext = buildAutonomyContext()
+                val prompt = autonomyContext + "\n" + (if (recentHistory.isEmpty()) {
                     "User: " + question
                 } else {
                     recentHistory + "\nUser: " + question
-                }
+                })
                 // Short questions get a smaller generation budget to reduce total waiting time.
                 val responseBudget = if (question.length < 120) 64 else 112
                 val result = withContext(Dispatchers.Default) {
                     Llama.complete(
                         activeModel,
                         prompt = prompt,
-                        systemPrompt = "Namamu GIA. Jawab bahasa Indonesia, ramah, jelas, langsung ke inti. Pertanyaan sederhana cukup 1-3 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Untuk uang atau kripto, jelaskan risiko dan jangan menjanjikan keuntungan.",
+                        systemPrompt = "Namamu GIA. Kamu satu asisten lokal yang mengelola percakapan, rencana, proyek, dan catatan riset bersama. Gunakan konteks tugas lokal jika relevan; jika data tidak tersedia, katakan terus terang. Jawab bahasa Indonesia, ramah, jelas, langsung ke inti. Pertanyaan sederhana cukup 1-3 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Jangan mengirim pesan, menerbitkan konten, membayar, atau bertransaksi tanpa persetujuan pengguna. Untuk uang atau kripto, jelaskan risiko dan jangan memberi sinyal beli/jual.",
                         maxTokens = responseBudget
                     )
                 }
