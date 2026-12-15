@@ -107,6 +107,12 @@ public final class GiaAutonomyEngine {
     public void runResearchNow() { GiaResearchScheduler.runNow(context); }
 
     @JavascriptInterface
+    public void runResearchQuery(String query) {
+        if (query == null || query.trim().isEmpty()) return;
+        GiaResearchScheduler.runNow(context, query);
+    }
+
+    @JavascriptInterface
     public void ensureResearchSchedule() { GiaResearchScheduler.ensureScheduled(context); }
 
     @JavascriptInterface
