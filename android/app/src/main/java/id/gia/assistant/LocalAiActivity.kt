@@ -54,13 +54,34 @@ class LocalAiActivity : Activity() {
     private var chatView: TextView? = null
     private var inputView: EditText? = null
     private val history = StringBuilder()
+    private val chatPrefs by lazy { getSharedPreferences("gia_local_chat_v1", MODE_PRIVATE) }
     private var busy = false
     private var inBackground = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        restoreChatHistory()
         refreshStatus()
+    }
+
+    private fun restoreChatHistory() {
+        val saved = chatPrefs.getString("history", "").orEmpty()
+        if (saved.isNotBlank()) {
+            history.append(saved)
+            chatView?.text = saved
+        }
+        lastResponseText = chatPrefs.getString("last_response", "").orEmpty()
+        saveTaskButton?.isEnabled = lastResponseText.isNotBlank()
+    }
+
+    private fun persistChatHistory() {
+        // Keep a small bounded transcript so storage use stays predictable on this phone.
+        if (history.length > 6000) history.delete(0, history.length - 6000)
+        chatPrefs.edit()
+            .putString("history", history.toString())
+            .putString("last_response", lastResponseText)
+            .apply()
     }
 
     private fun buildScreen() {
