@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -72,6 +73,7 @@ class LocalAiActivity : Activity() {
     private var busy = false
     private var inBackground = false
     private var autonomyWebView: WebView? = null
+    @Volatile private var workspaceContext: String = "{}"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -230,6 +232,7 @@ class LocalAiActivity : Activity() {
         webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         workspaceWebView.webViewClient = WebViewClient()
         workspaceWebView.webChromeClient = WebChromeClient()
+        workspaceWebView.addJavascriptInterface(this, "GIAChatContext")
         workspaceWebView.addJavascriptInterface(controlBridge, "GIAControl")
         workspaceWebView.addJavascriptInterface(GiaAutonomyEngine(this), "GIA")
         workspaceWebView.addJavascriptInterface(GiaBackupBridge(this), "GIABackup")
@@ -446,6 +449,11 @@ class LocalAiActivity : Activity() {
         } else if (requestCode == 7401) {
             Toast.makeText(this, "Izin mikrofon diperlukan untuk input suara.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    @JavascriptInterface
+    fun updateWorkspaceContext(json: String?) {
+        workspaceContext = (json ?: "{}").take(3000)
     }
 
     private fun buildAutonomyContext(): String {
