@@ -108,8 +108,8 @@ class LocalAiActivity : Activity() {
             setTextColor(Color.rgb(183, 202, 222))
             setPadding(0, dp(10), 0, dp(10))
         }
-        root.addView(statusView)
-        root.addView(TextView(this).apply {
+        content.addView(statusView)
+        content.addView(TextView(this).apply {
             text = "Model Qwen 1.5B • sekitar 986 MB • CPU/ARM64. Unduh sekali melalui Wi-Fi. Setelah model dimuat, percakapan dapat berjalan tanpa internet."
             textSize = 12f
             setTextColor(Color.rgb(244, 216, 164))
@@ -119,12 +119,12 @@ class LocalAiActivity : Activity() {
             text = "1. Unduh model AI (±986 MB)"
             setOnClickListener { downloadModel() }
         }
-        root.addView(downloadButton)
+        content.addView(downloadButton)
         loadButton = Button(this).apply {
             text = "2. Muat model ke memori HP"
             setOnClickListener { loadModel() }
         }
-        root.addView(loadButton)
+        content.addView(loadButton)
         chatView = TextView(this).apply {
             text = "Halo kawan! Setelah model selesai diunduh dan dimuat, kamu bisa mengobrol dengan GIA tanpa koneksi internet."
             textSize = 15f
@@ -136,8 +136,8 @@ class LocalAiActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
         }
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        content.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(240)
         ))
         inputView = EditText(this).apply {
             hint = "Tulis pesan untuk GIA"
@@ -146,12 +146,12 @@ class LocalAiActivity : Activity() {
             minLines = 2
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        root.addView(inputView)
+        content.addView(inputView)
         sendButton = Button(this).apply {
             text = "Kirim pesan"
             setOnClickListener { sendMessage() }
         }
-        root.addView(sendButton)
+        content.addView(sendButton)
         saveTaskButton = Button(this).apply {
             text = "Simpan jawaban sebagai tugas"
             isEnabled = false
@@ -168,7 +168,7 @@ class LocalAiActivity : Activity() {
                 }
             }
         }
-        root.addView(saveTaskButton)
+        content.addView(saveTaskButton)
         content.addView(TextView(this).apply {
             text = "PUSAT KENDALI TERPADU"
             textSize = 20f
