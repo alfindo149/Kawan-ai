@@ -199,7 +199,7 @@ class LocalAiActivity : Activity() {
         content.addView(workspaceWebView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(760)
         ))
-        workspaceWebView.loadUrl("file:///android_asset/autonomous.html")
+        workspaceWebView.loadUrl("file:///android_asset/index.html")
         root.addView(content)
         setContentView(root)
     }
