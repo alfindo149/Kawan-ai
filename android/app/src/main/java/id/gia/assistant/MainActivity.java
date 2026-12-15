@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new GiaAutonomyEngine(this), "GIA");
+        webView.addJavascriptInterface(new GiaBackupBridge(this), "GIABackup");
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
         Button control = new Button(this);
