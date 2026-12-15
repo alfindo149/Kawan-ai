@@ -2,6 +2,11 @@ package id.gia.assistant
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.speech.tts.TextToSpeech
 import android.graphics.Color
 import android.os.Bundle
 import android.os.StatFs
@@ -51,6 +56,11 @@ class LocalAiActivity : Activity() {
     private var downloadButton: Button? = null
     private var loadButton: Button? = null
     private var sendButton: Button? = null
+    private var voiceButton: Button? = null
+    private var speakButton: Button? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
     private var saveTaskButton: Button? = null
     private var lastResponseText: String = ""
     private val controlBridge by lazy { GiaControlBridge(this) }
@@ -153,6 +163,33 @@ class LocalAiActivity : Activity() {
             setOnClickListener { sendMessage() }
         }
         content.addView(sendButton)
+        voiceButton = Button(this).apply {
+            text = "🎙 Bicara ke GIA"
+            setOnClickListener { startVoiceInput() }
+        }
+        content.addView(voiceButton)
+        speakButton = Button(this).apply {
+            text = "🔊 Bacakan jawaban GIA"
+            isEnabled = false
+            setOnClickListener {
+                val text = lastResponseText.trim()
+                if (text.isNotEmpty() && ttsReady) {
+                    textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "gia-last-answer")
+                } else {
+                    Toast.makeText(this@LocalAiActivity, "Suara sistem belum siap.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        content.addView(speakButton)
+        textToSpeech = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                val languageStatus = textToSpeech?.setLanguage(Locale("id", "ID"))
+                ttsReady = languageStatus != TextToSpeech.LANG_MISSING_DATA &&
+                    languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            speakButton?.isEnabled = ttsReady && lastResponseText.isNotBlank()
+        }
         saveTaskButton = Button(this).apply {
             text = "Simpan jawaban sebagai tugas"
             isEnabled = false
@@ -347,6 +384,70 @@ class LocalAiActivity : Activity() {
         }
     }
 
+    private fun startVoiceInput() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Layanan pengenal suara tidak tersedia di HP ini.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7401)
+            return
+        }
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: android.os.Bundle?) {
+                            voiceButton?.text = "Mendengarkan…"
+                            statusView?.text = "GIA sedang mendengarkan. Ucapkan pesan dengan jelas."
+                        }
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() { voiceButton?.text = "🎙 Bicara ke GIA" }
+                        override fun onError(error: Int) {
+                            voiceButton?.text = "🎙 Bicara ke GIA"
+                            statusView?.text = "Pengenal suara berhenti (kode $error). Kamu tetap bisa mengetik."
+                        }
+                        override fun onResults(results: android.os.Bundle?) {
+                            voiceButton?.text = "🎙 Bicara ke GIA"
+                            val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                            if (!spoken.isNullOrBlank()) {
+                                inputView?.setText(spoken)
+                                inputView?.setSelection(spoken.length)
+                                statusView?.text = "Ucapan sudah menjadi teks. Tekan Kirim pesan untuk melanjutkan."
+                            }
+                        }
+                        override fun onPartialResults(partialResults: android.os.Bundle?) {}
+                        override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
+                    })
+                }
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Bicara kepada GIA")
+            }
+            speechRecognizer?.startListening(intent)
+        } catch (error: Exception) {
+            statusView?.text = "Tidak dapat memulai mikrofon: ${error.message}"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7401 && grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startVoiceInput()
+        } else if (requestCode == 7401) {
+            Toast.makeText(this, "Izin mikrofon diperlukan untuk input suara.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun buildAutonomyContext(): String {
         val work = getSharedPreferences("gia_control_local", MODE_PRIVATE)
             .getString("work_items", "[]").orEmpty().takeLast(400)
@@ -394,6 +495,7 @@ class LocalAiActivity : Activity() {
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
                 if (history.length > 1000) history.delete(0, history.length - 800)
                 lastResponseText = result.text
+                speakButton?.isEnabled = ttsReady && lastResponseText.isNotBlank()
                 persistChatHistory()
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
@@ -461,6 +563,11 @@ class LocalAiActivity : Activity() {
     override fun onDestroy() {
         activeDownload?.disconnect()
         if (!busy) releaseLoadedModel()
+        try { speechRecognizer?.cancel(); speechRecognizer?.destroy() } catch (_: Exception) {}
+        speechRecognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         autonomyWebView?.let {
             it.stopLoading()
             it.destroy()
