@@ -190,7 +190,6 @@ class LocalAiActivity : Activity() {
         webSettings.databaseEnabled = true
         webSettings.allowFileAccess = true
         webSettings.allowContentAccess = false
-        webSettings.supportZoom = false
         webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         workspaceWebView.webViewClient = WebViewClient()
         workspaceWebView.webChromeClient = WebChromeClient()
