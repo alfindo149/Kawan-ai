@@ -3,6 +3,7 @@ package id.gia.assistant;
 import android.content.Context;
 
 import androidx.work.Constraints;
+import androidx.work.Data;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
@@ -35,10 +36,18 @@ public final class GiaResearchScheduler {
     }
 
     public static void runNow(Context context) {
+        runNow(context, "");
+    }
+
+    public static void runNow(Context context, String query) {
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build();
+        String safeQuery = query == null ? "" : query.trim();
+        if (safeQuery.length() > 180) safeQuery = safeQuery.substring(0, 180);
+        Data input = new Data.Builder().putString("custom_query", safeQuery).build();
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(GiaResearchWorker.class)
+            .setInputData(input)
             .setConstraints(constraints)
             .addTag("gia_research")
             .build();
