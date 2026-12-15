@@ -426,7 +426,8 @@ class LocalAiActivity : Activity() {
                 "Model belum ada. Unduh sekitar 986 MB melalui Wi-Fi."
             }
             loadButton?.isEnabled = present && !busy
-            downloadButton?.isEnabled = !busy
+            downloadButton?.isEnabled = !present && !busy
+            downloadButton?.text = if (present) "Model sudah tersedia • tidak perlu unduh" else "1. Unduh model AI (±986 MB)"
         }
         sendButton?.isEnabled = loadedModel?.isLoaded == true && !busy
     }
