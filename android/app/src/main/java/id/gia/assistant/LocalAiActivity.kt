@@ -343,6 +343,7 @@ class LocalAiActivity : Activity() {
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
                 if (history.length > 1000) history.delete(0, history.length - 800)
                 lastResponseText = result.text
+                persistChatHistory()
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
             } catch (error: Exception) {
