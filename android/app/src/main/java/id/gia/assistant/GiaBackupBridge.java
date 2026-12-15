@@ -69,6 +69,22 @@ public final class GiaBackupBridge {
             for (String name : STORE_NAMES) {
                 if (!stores.has(name) || !(stores.get(name) instanceof JSONObject)) return false;
             }
+            // Validate every value in every store before changing any local data.
+            for (String name : STORE_NAMES) {
+                JSONObject values = stores.getJSONObject(name);
+                java.util.Iterator<String> keys = values.keys();
+                while (keys.hasNext()) {
+                    Object value = values.get(keys.next());
+                    if (value == JSONObject.NULL || value instanceof String || value instanceof Boolean
+                            || value instanceof Integer || value instanceof Long || value instanceof Double) continue;
+                    if (value instanceof JSONArray) {
+                        JSONArray array = (JSONArray) value;
+                        for (int i = 0; i < array.length(); i++) if (!(array.get(i) instanceof String)) return false;
+                        continue;
+                    }
+                    return false;
+                }
+            }
             for (String name : STORE_NAMES) {
                 JSONObject values = stores.getJSONObject(name);
                 SharedPreferences prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE);
