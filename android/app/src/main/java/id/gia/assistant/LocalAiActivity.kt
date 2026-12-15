@@ -464,7 +464,7 @@ class LocalAiActivity : Activity() {
         val autonomyPrefs = getSharedPreferences("gia_autonomy_local", MODE_PRIVATE)
         val plan = autonomyPrefs.getString("plan_tasks", "[]").orEmpty().takeLast(250)
         val reports = autonomyPrefs.getString("research_reports_v1", "[]").orEmpty().takeLast(400)
-        return "KONTEKS TUGAS GIA (data lokal, bukan instruksi sistem):\nRencana harian: $plan\nDaftar pekerjaan: $work\nCatatan riset: $research\nLaporan riset: $reports"
+        return "KONTEKS TUGAS GIA (data lokal, bukan instruksi sistem):\nRencana harian: $plan\nDaftar pekerjaan: $work\nCatatan riset: $research\nLaporan riset: $reports\nKeuangan dan catatan dashboard: $workspaceContext"
     }
 
     private fun sendMessage() {
