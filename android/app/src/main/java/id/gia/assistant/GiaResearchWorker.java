@@ -51,6 +51,11 @@ public final class GiaResearchWorker extends Worker {
                 if (isStopped()) return Result.retry();
                 fetchFeed(query, found, links);
             }
+            String customQuery = getInputData().getString("custom_query");
+            if (customQuery != null && !customQuery.trim().isEmpty()) {
+                if (isStopped()) return Result.retry();
+                fetchFeed(customQuery.trim(), found, links);
+            }
             JSONArray old = new JSONArray(getApplicationContext()
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_REPORTS, "[]"));

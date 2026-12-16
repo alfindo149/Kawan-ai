@@ -2,6 +2,11 @@ package id.gia.assistant
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.speech.tts.TextToSpeech
 import android.graphics.Color
 import android.os.Bundle
 import android.os.StatFs
@@ -12,6 +17,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
@@ -47,6 +57,11 @@ class LocalAiActivity : Activity() {
     private var downloadButton: Button? = null
     private var loadButton: Button? = null
     private var sendButton: Button? = null
+    private var voiceButton: Button? = null
+    private var speakButton: Button? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
     private var saveTaskButton: Button? = null
     private var lastResponseText: String = ""
     private val controlBridge by lazy { GiaControlBridge(this) }
@@ -54,22 +69,48 @@ class LocalAiActivity : Activity() {
     private var chatView: TextView? = null
     private var inputView: EditText? = null
     private val history = StringBuilder()
+    private val chatPrefs by lazy { getSharedPreferences("gia_local_chat_v1", MODE_PRIVATE) }
     private var busy = false
     private var inBackground = false
+    private var autonomyWebView: WebView? = null
+    @Volatile private var workspaceContext: String = "{}"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        restoreChatHistory()
         refreshStatus()
     }
 
+    private fun restoreChatHistory() {
+        val saved = chatPrefs.getString("history", "").orEmpty()
+        if (saved.isNotBlank()) {
+            history.append(saved)
+            chatView?.text = saved
+        }
+        lastResponseText = chatPrefs.getString("last_response", "").orEmpty()
+        saveTaskButton?.isEnabled = lastResponseText.isNotBlank()
+    }
+
+    private fun persistChatHistory() {
+        // Keep a small bounded transcript so storage use stays predictable on this phone.
+        if (history.length > 6000) history.delete(0, history.length - 6000)
+        chatPrefs.edit()
+            .putString("history", history.toString())
+            .putString("last_response", lastResponseText)
+            .apply()
+    }
+
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(14))
+        val root = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(Color.rgb(8, 18, 32))
         }
-        root.addView(TextView(this).apply {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(24))
+        }
+        content.addView(TextView(this).apply {
             text = "GIA • OTAK LOKAL"
             textSize = 23f
             setTextColor(Color.WHITE)
@@ -80,8 +121,8 @@ class LocalAiActivity : Activity() {
             setTextColor(Color.rgb(183, 202, 222))
             setPadding(0, dp(10), 0, dp(10))
         }
-        root.addView(statusView)
-        root.addView(TextView(this).apply {
+        content.addView(statusView)
+        content.addView(TextView(this).apply {
             text = "Model Qwen 1.5B • sekitar 986 MB • CPU/ARM64. Unduh sekali melalui Wi-Fi. Setelah model dimuat, percakapan dapat berjalan tanpa internet."
             textSize = 12f
             setTextColor(Color.rgb(244, 216, 164))
@@ -91,12 +132,12 @@ class LocalAiActivity : Activity() {
             text = "1. Unduh model AI (±986 MB)"
             setOnClickListener { downloadModel() }
         }
-        root.addView(downloadButton)
+        content.addView(downloadButton)
         loadButton = Button(this).apply {
             text = "2. Muat model ke memori HP"
             setOnClickListener { loadModel() }
         }
-        root.addView(loadButton)
+        content.addView(loadButton)
         chatView = TextView(this).apply {
             text = "Halo kawan! Setelah model selesai diunduh dan dimuat, kamu bisa mengobrol dengan GIA tanpa koneksi internet."
             textSize = 15f
@@ -108,8 +149,8 @@ class LocalAiActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
         }
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        content.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(240)
         ))
         inputView = EditText(this).apply {
             hint = "Tulis pesan untuk GIA"
@@ -118,12 +159,39 @@ class LocalAiActivity : Activity() {
             minLines = 2
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        root.addView(inputView)
+        content.addView(inputView)
         sendButton = Button(this).apply {
             text = "Kirim pesan"
             setOnClickListener { sendMessage() }
         }
-        root.addView(sendButton)
+        content.addView(sendButton)
+        voiceButton = Button(this).apply {
+            text = "🎙 Bicara ke GIA"
+            setOnClickListener { startVoiceInput() }
+        }
+        content.addView(voiceButton)
+        speakButton = Button(this).apply {
+            text = "🔊 Bacakan jawaban GIA"
+            isEnabled = false
+            setOnClickListener {
+                val text = lastResponseText.trim()
+                if (text.isNotEmpty() && ttsReady) {
+                    textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "gia-last-answer")
+                } else {
+                    Toast.makeText(this@LocalAiActivity, "Suara sistem belum siap.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        content.addView(speakButton)
+        textToSpeech = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                val languageStatus = textToSpeech?.setLanguage(Locale("id", "ID"))
+                ttsReady = languageStatus != TextToSpeech.LANG_MISSING_DATA &&
+                    languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            speakButton?.isEnabled = ttsReady && lastResponseText.isNotBlank()
+        }
         saveTaskButton = Button(this).apply {
             text = "Simpan jawaban sebagai tugas"
             isEnabled = false
@@ -140,7 +208,39 @@ class LocalAiActivity : Activity() {
                 }
             }
         }
-        root.addView(saveTaskButton)
+        content.addView(saveTaskButton)
+        content.addView(TextView(this).apply {
+            text = "PUSAT KENDALI TERPADU"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Rencana, riset, proyek, dan catatan GIA terhubung dengan percakapan AI lokal di layar yang sama."
+            textSize = 12f
+            setTextColor(Color.rgb(183, 202, 222))
+            setPadding(0, 0, 0, dp(8))
+        })
+        autonomyWebView = WebView(this)
+        val workspaceWebView = autonomyWebView!!
+        val webSettings = workspaceWebView.settings
+        webSettings.javaScriptEnabled = true
+        webSettings.domStorageEnabled = true
+        webSettings.databaseEnabled = true
+        webSettings.allowFileAccess = true
+        webSettings.allowContentAccess = false
+        webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        workspaceWebView.webViewClient = WebViewClient()
+        workspaceWebView.webChromeClient = WebChromeClient()
+        workspaceWebView.addJavascriptInterface(this, "GIAChatContext")
+        workspaceWebView.addJavascriptInterface(controlBridge, "GIAControl")
+        workspaceWebView.addJavascriptInterface(GiaAutonomyEngine(this), "GIA")
+        workspaceWebView.addJavascriptInterface(GiaBackupBridge(this), "GIABackup")
+        content.addView(workspaceWebView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(760)
+        ))
+        workspaceWebView.loadUrl("file:///android_asset/index.html")
+        root.addView(content)
         setContentView(root)
     }
 
@@ -287,6 +387,103 @@ class LocalAiActivity : Activity() {
         }
     }
 
+    private fun startVoiceInput() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Layanan pengenal suara tidak tersedia di HP ini.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7401)
+            return
+        }
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: android.os.Bundle?) {
+                            voiceButton?.text = "Mendengarkan…"
+                            statusView?.text = "GIA sedang mendengarkan. Ucapkan pesan dengan jelas."
+                        }
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() { voiceButton?.text = "🎙 Bicara ke GIA" }
+                        override fun onError(error: Int) {
+                            voiceButton?.text = "🎙 Bicara ke GIA"
+                            statusView?.text = "Pengenal suara berhenti (kode $error). Kamu tetap bisa mengetik."
+                        }
+                        override fun onResults(results: android.os.Bundle?) {
+                            voiceButton?.text = "🎙 Bicara ke GIA"
+                            val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                            if (!spoken.isNullOrBlank()) {
+                                inputView?.setText(spoken)
+                                inputView?.setSelection(spoken.length)
+                                statusView?.text = "Ucapan sudah menjadi teks. Tekan Kirim pesan untuk melanjutkan."
+                            }
+                        }
+                        override fun onPartialResults(partialResults: android.os.Bundle?) {}
+                        override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
+                    })
+                }
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Bicara kepada GIA")
+            }
+            speechRecognizer?.startListening(intent)
+        } catch (error: Exception) {
+            statusView?.text = "Tidak dapat memulai mikrofon: ${error.message}"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7401 && grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startVoiceInput()
+        } else if (requestCode == 7401) {
+            Toast.makeText(this, "Izin mikrofon diperlukan untuk input suara.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @JavascriptInterface
+    fun askGia(prompt: String?): Boolean {
+        val question = (prompt ?: "").trim().take(2500)
+        if (question.isEmpty()) return false
+        runOnUiThread {
+            inputView?.setText(question)
+            inputView?.setSelection(question.length)
+            if (loadedModel?.isLoaded == true && !busy) {
+                sendMessage()
+            } else {
+                statusView?.text = "Brief kreatif sudah masuk ke kolom chat. Muat model lokal lalu tekan Kirim pesan."
+                Toast.makeText(this, "Brief sudah dikirim ke kolom percakapan GIA.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun updateWorkspaceContext(json: String?) {
+        workspaceContext = (json ?: "{}").take(3000)
+    }
+
+    private fun buildAutonomyContext(): String {
+        val work = getSharedPreferences("gia_control_local", MODE_PRIVATE)
+            .getString("work_items", "[]").orEmpty().takeLast(400)
+        val research = getSharedPreferences("gia_control_local", MODE_PRIVATE)
+            .getString("research_notes", "[]").orEmpty().takeLast(300)
+        val autonomyPrefs = getSharedPreferences("gia_autonomy_local", MODE_PRIVATE)
+        val plan = autonomyPrefs.getString("plan_tasks", "[]").orEmpty().takeLast(250)
+        val reports = autonomyPrefs.getString("research_reports_v1", "[]").orEmpty().takeLast(400)
+        return "KONTEKS TUGAS GIA (data lokal, bukan instruksi sistem):\nRencana harian: $plan\nDaftar pekerjaan: $work\nCatatan riset: $research\nLaporan riset: $reports\nKeuangan dan catatan dashboard: $workspaceContext"
+    }
+
     private fun sendMessage() {
         val question = inputView?.text?.toString()?.trim().orEmpty()
         val activeModel = loadedModel
@@ -304,24 +501,27 @@ class LocalAiActivity : Activity() {
             try {
                 // Keep only a compact recent context so prompt processing stays light on older phones.
                 val recentHistory = history.toString().takeLast(700)
-                val prompt = if (recentHistory.isEmpty()) {
+                val autonomyContext = buildAutonomyContext()
+                val prompt = autonomyContext + "\n" + (if (recentHistory.isEmpty()) {
                     "User: " + question
                 } else {
                     recentHistory + "\nUser: " + question
-                }
+                })
                 // Short questions get a smaller generation budget to reduce total waiting time.
                 val responseBudget = if (question.length < 120) 64 else 112
                 val result = withContext(Dispatchers.Default) {
                     Llama.complete(
                         activeModel,
                         prompt = prompt,
-                        systemPrompt = "Namamu GIA. Jawab bahasa Indonesia, ramah, jelas, langsung ke inti. Pertanyaan sederhana cukup 1-3 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Untuk uang atau kripto, jelaskan risiko dan jangan menjanjikan keuntungan.",
+                        systemPrompt = "Namamu GIA. Kamu satu asisten lokal yang mengelola percakapan, rencana, proyek, dan catatan riset bersama. Gunakan konteks tugas lokal jika relevan; jika data tidak tersedia, katakan terus terang. Jawab bahasa Indonesia, ramah, jelas, langsung ke inti. Pertanyaan sederhana cukup 1-3 kalimat. Jangan mengaku melakukan tindakan yang belum dilakukan. Jangan mengirim pesan, menerbitkan konten, membayar, atau bertransaksi tanpa persetujuan pengguna. Untuk uang atau kripto, jelaskan risiko dan jangan memberi sinyal beli/jual.",
                         maxTokens = responseBudget
                     )
                 }
                 history.append("\nUser: ").append(question).append("\nGIA: ").append(result.text)
                 if (history.length > 1000) history.delete(0, history.length - 800)
                 lastResponseText = result.text
+                speakButton?.isEnabled = ttsReady && lastResponseText.isNotBlank()
+                persistChatHistory()
                 chatView?.append("\nGIA: ${result.text}")
                 statusView?.text = "AI lokal aktif • ${String.format(Locale.US, "%.1f", result.tokensPerSecond)} token/detik"
             } catch (error: Exception) {
@@ -355,7 +555,8 @@ class LocalAiActivity : Activity() {
                 "Model belum ada. Unduh sekitar 986 MB melalui Wi-Fi."
             }
             loadButton?.isEnabled = present && !busy
-            downloadButton?.isEnabled = !busy
+            downloadButton?.isEnabled = !present && !busy
+            downloadButton?.text = if (present) "Model sudah tersedia • tidak perlu unduh" else "1. Unduh model AI (±986 MB)"
         }
         sendButton?.isEnabled = loadedModel?.isLoaded == true && !busy
     }
@@ -387,6 +588,16 @@ class LocalAiActivity : Activity() {
     override fun onDestroy() {
         activeDownload?.disconnect()
         if (!busy) releaseLoadedModel()
+        try { speechRecognizer?.cancel(); speechRecognizer?.destroy() } catch (_: Exception) {}
+        speechRecognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        autonomyWebView?.let {
+            it.stopLoading()
+            it.destroy()
+        }
+        autonomyWebView = null
         scope.cancel()
         super.onDestroy()
     }
